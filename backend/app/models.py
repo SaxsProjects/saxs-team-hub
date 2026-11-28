@@ -192,6 +192,9 @@ class Person(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     full_name: Mapped[str] = mapped_column(String(200))
     email: Mapped[str] = mapped_column(String(320), index=True)
+    # The Team Hub sign-in address when it differs from the contact email above (e.g. their company mailbox).
+    # Offers and account emails still go to `email`; empty means they sign in with `email`.
+    login_email: Mapped[str | None] = mapped_column(String(320), unique=True)
     phone: Mapped[str | None] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(32), default="draft", index=True)
     rate_bp: Mapped[int] = mapped_column(Integer, default=INITIAL_RATE_BP)
@@ -211,6 +214,10 @@ class Person(Base):
     )
     rate_periods: Mapped[list["RatePeriod"]] = relationship(cascade="all, delete-orphan", order_by="RatePeriod.effective_from")
     account: Mapped["User | None"] = relationship(viewonly=True, uselist=False, primaryjoin="User.person_id == Person.id")
+
+    @property
+    def sign_in_email(self) -> str:
+        return self.login_email or self.email
 
 
 class RatePeriod(Base):

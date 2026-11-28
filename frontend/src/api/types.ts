@@ -171,6 +171,8 @@ export interface Person {
   id: number;
   full_name: string;
   email: string;
+  login_email: string | null;
+  sign_in_email: string;
   phone: string | null;
   status: string;
   rate_bp: number;

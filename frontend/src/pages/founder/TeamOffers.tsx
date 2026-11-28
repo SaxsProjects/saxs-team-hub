@@ -302,10 +302,15 @@ function NewOffer({ candidates, onDone, onAddPerson }: { candidates: Person[]; o
 }
 
 function AddPerson({ onClose, onSaved }: { onClose: () => void; onSaved: (p: Person) => void }) {
-  const [f, setF] = useState({ full_name: "", email: "", phone: "" });
+  const [f, setF] = useState({ full_name: "", email: "", login_email: "", phone: "" });
   const [error, setError] = useState<unknown>(null);
   const save = useMutation({
-    mutationFn: () => post<Person>("/api/people", { full_name: f.full_name.trim(), email: f.email.trim(), phone: f.phone.trim() || null }),
+    mutationFn: () => post<Person>("/api/people", {
+        full_name: f.full_name.trim(),
+        email: f.email.trim(),
+        login_email: f.login_email.trim() || null,
+        phone: f.phone.trim() || null,
+      }),
     onSuccess: onSaved,
     onError: setError,
   });
@@ -314,6 +319,7 @@ function AddPerson({ onClose, onSaved }: { onClose: () => void; onSaved: (p: Per
     e.preventDefault();
     if (f.full_name.trim().length < 2) return setError("Enter the person’s full name.");
     if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return setError("Enter a valid email address.");
+    if (f.login_email.trim() && !/^\S+@\S+\.\S+$/.test(f.login_email.trim())) return setError("Enter a valid sign-in email, or leave it empty.");
     setError(null);
     save.mutate();
   }
@@ -324,8 +330,11 @@ function AddPerson({ onClose, onSaved }: { onClose: () => void; onSaved: (p: Per
         <Field id="n-name" label="Full name">
           <input id="n-name" className="input" maxLength={200} value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} autoFocus />
         </Field>
-        <Field id="n-email" label="Email address">
+        <Field id="n-email" label="Personal email" hint="Their offer and account emails are sent here.">
           <input id="n-email" className="input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        </Field>
+        <Field id="n-login" label="Team Hub sign-in email (optional)" hint="E.g. their company address. Leave empty to sign in with the personal email.">
+          <input id="n-login" className="input" type="email" value={f.login_email} onChange={(e) => setF({ ...f, login_email: e.target.value })} />
         </Field>
         <Field id="n-phone" label="Phone (optional)">
           <input id="n-phone" className="input" type="tel" maxLength={40} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />

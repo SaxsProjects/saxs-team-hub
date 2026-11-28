@@ -4,6 +4,18 @@ All notable changes to the SaxsProjects Team Hub. Versions follow [Semantic Vers
 MAJOR for changes that break how people or data work, MINOR for new features, PATCH for fixes.
 Each release is tagged `vX.Y.Z` and published on GitHub Releases with its packages.
 
+## [2.3.0] - 2026-11-28
+
+### Added
+- A person can have a separate Team Hub sign-in email, for example their company address, while their offer
+  and account emails still go to their personal email. Accepting an offer creates the account on the sign-in
+  email; the set-password, password-reset, resent-invite and security-alert emails go to the personal email
+  and say which address to sign in with. Changing the sign-in email later moves the account. A sign-in email
+  cannot be shared between people or take the founder's address.
+- Show/hide password eye on every password box: sign in, unlock, change password, company-details confirmation,
+  and the set-password and reset-password pages. Those pages keep a strict security policy that allows only
+  the one fixed script, by its hash.
+
 ## [2.2.1] - 2026-11-28
 
 ### Security / privacy

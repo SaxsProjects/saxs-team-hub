@@ -8,6 +8,7 @@ import { TrustedDevices } from "../../components/TrustedDevices";
 import { Dialog, ErrorNote, PageHead, Skeleton } from "../../components/ui";
 import "../overview.css";
 import "../pages.css";
+import { PasswordInput } from "../../components/PasswordInput";
 
 /** The saved banking details (masked), or null when none have been added yet. */
 async function banking(): Promise<MaskedBanking | null> {
@@ -266,16 +267,16 @@ export function PasswordDialog({ onClose, onDone }: { onClose: () => void; onDon
       <form onSubmit={submit} noValidate style={{ display: "grid", gap: 14 }}>
         <div className="field">
           <label htmlFor="pw-current">Current password</label>
-          <input id="pw-current" className="input" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} autoFocus />
+          <PasswordInput id="pw-current" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} autoFocus />
         </div>
         <div className="field">
           <label htmlFor="pw-new">New password</label>
-          <input id="pw-new" className="input" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+          <PasswordInput id="pw-new" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
           <span className="field-hint">At least 10 characters.</span>
         </div>
         <div className="field">
           <label htmlFor="pw-again">Repeat new password</label>
-          <input id="pw-again" className="input" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+          <PasswordInput id="pw-again" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
         </div>
         {(error || change.error) && (
           <p className="form-error" role="alert">
