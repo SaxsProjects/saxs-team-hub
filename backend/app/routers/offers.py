@@ -228,7 +228,8 @@ def offer_email(
             f"Hi {name},\n\n"
             f"{settings.company_name} would like to offer you the role of {role}.\n\n"
             f"Read the offer and accept or decline here (this link is personal to you):\n{offer_link}\n\n"
-            f"Please respond by {deadline:%d %B %Y}.\n\n"
+            f"Please respond before midnight (South African time) on {deadline:%d %B %Y}. "
+            "After that, this link stops working.\n\n"
             f"{sign_in}"
             f"Kind regards,\n{settings.company_name}"
         ),

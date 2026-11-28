@@ -142,3 +142,12 @@ def test_password_pages_have_a_show_hide_eye_allowed_by_the_csp(client):
     assert f"script-src 'sha256-{digest}'" in csp
     assert "unsafe-inline" not in csp.split("script-src")[1].split(";")[0]
     assert "default-src 'none'" in csp
+
+
+def test_offer_email_and_page_say_respond_before_midnight(client, admin):
+    _, token = make_offer(client, admin)
+    offer_mail = next(m for m in emailer.outbox if "would like to offer you" in m.text)
+    assert "Please respond before midnight (South African time) on 31 December 2099." in offer_mail.text
+    page = client.get(f"/offer/{token}").text
+    assert "Respond before" in page and "midnight (South African time) on 31 December 2099" in page
+    assert "Read the full offer (PDF)" in page

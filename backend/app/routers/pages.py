@@ -117,7 +117,7 @@ def offer_body(token: str, offer, error: str | None = None, typed: str = "") -> 
         f'<div class="card"><h1>{escape(offer.role)}</h1>'
         f'<p class="muted">Offer {escape(offer.reference)} from {escape(offer.company_name)}</p>'
         f"<dl><dt>For</dt><dd>{escape(offer.candidate_name)}</dd>"
-        f"<dt>Respond by</dt><dd>{offer.deadline:%d %B %Y}</dd></dl>"
+        f"<dt>Respond before</dt><dd>midnight (South African time) on {offer.deadline:%d %B %Y}</dd></dl>"
         + (f'<p style="white-space:pre-wrap">{escape(offer.message)}</p>' if offer.message else "")
         + (
             f'<p><a href="/api/public/offers/{t}/pdf" target="_blank" rel="noopener">Read the full offer (PDF)</a></p>'
