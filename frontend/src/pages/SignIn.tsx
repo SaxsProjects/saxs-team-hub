@@ -6,6 +6,7 @@ import { useAuth } from "../auth/AuthContext";
 import { AuthLayout } from "../components/AuthLayout";
 import { greeting } from "../lib/format";
 import { cancelled, unlockName } from "../lib/passkey";
+import { PasswordInput } from "../components/PasswordInput";
 
 /** Phones and the installed apps are personal devices: keep them signed in unless the person says no. */
 function personalDevice(): boolean {
@@ -91,10 +92,8 @@ function Unlock({ device, onOtherAccount }: { device: TrustedDeviceInfo; onOther
             <input type="email" autoComplete="username" value={device.email} readOnly hidden />
             <div className="field">
               <label htmlFor="unlock-password">Password</label>
-              <input
+              <PasswordInput
                 id="unlock-password"
-                className="input"
-                type="password"
                 autoComplete="current-password"
                 placeholder="Enter your password"
                 value={password}
@@ -236,10 +235,8 @@ function FullSignIn() {
         </div>
         <div className="field">
           <label htmlFor="password">Password</label>
-          <input
+          <PasswordInput
             id="password"
-            className="input"
-            type="password"
             autoComplete="current-password"
             placeholder="Enter your password"
             value={password}

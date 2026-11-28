@@ -1,12 +1,15 @@
 """Server-rendered pages for people who use links from emails.
 
 Candidates open their offer link, team members set or reset their password.
-These are plain HTML forms (no JavaScript), so they work in any browser and the
-backend is usable on its own before the React frontend exists. They call the
+These are plain HTML forms, so they work in any browser and the backend is usable
+on its own before the React frontend exists. The only script is the show/hide
+password eye; the page's CSP allows exactly that script by its hash and nothing else. They call the
 same functions as the JSON API, so the rules (single-use links, typed-name
 signature, expiry, rate limits, audit log) are identical.
 """
 
+import base64
+import hashlib
 from html import escape
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
@@ -23,7 +26,43 @@ from .offers import accept_offer, decline_offer, view_offer
 
 router = APIRouter(include_in_schema=False)
 
-PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+# Show/hide password: reveals the eye buttons (hidden without JavaScript) and swaps the input type on click.
+SHOW_HIDE_JS = (
+    "document.querySelectorAll('button[data-for]').forEach(function(b){"
+    "var i=document.getElementById(b.getAttribute('data-for'));if(!i)return;b.hidden=false;"
+    "b.addEventListener('click',function(){var show=i.type==='password';i.type=show?'text':'password';"
+    "var t=show?'Hide password':'Show password';b.setAttribute('aria-pressed',String(show));"
+    "b.setAttribute('aria-label',t);b.title=t;b.classList.toggle('on',show);});});"
+)
+_EYE_HASH = base64.b64encode(hashlib.sha256(SHOW_HIDE_JS.encode()).digest()).decode()
+PAGE_CSP = (
+    "default-src 'none'; style-src 'unsafe-inline'; "
+    f"script-src 'sha256-{_EYE_HASH}'; "
+    "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+)
+_SVG = (
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="{cls}">{path}</svg>'
+)
+EYE_ICON = _SVG.format(
+    cls="i-show", path='<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
+)
+EYE_OFF_ICON = _SVG.format(
+    cls="i-hide",
+    path='<path d="M10.7 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.2 3.1"/>'
+    '<path d="M6.6 6.6A17.3 17.3 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/>'
+    '<path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M2 2l20 20"/>',
+)
+
+
+def password_input(input_id: str, name: str, extra: str = "") -> str:
+    """A password box with a show/hide eye button (the button only appears when the script runs)."""
+    return (
+        f'<div class="pw-wrap"><input id="{input_id}" name="{name}" type="password" spellcheck="false" {extra}>'
+        f'<button type="button" class="pw-eye" data-for="{input_id}" aria-controls="{input_id}" '
+        f'aria-label="Show password" aria-pressed="false" title="Show password" hidden>{EYE_ICON}{EYE_OFF_ICON}</button></div>'
+    )
+
 
 STYLE = """
 body{margin:0;background:#f4f7fc;font-family:Arial,Helvetica,sans-serif;color:#15233F;line-height:1.55}
@@ -41,6 +80,12 @@ font-weight:700;cursor:pointer}button.secondary{background:#fff;color:#15233F;bo
 .error{background:#fdecec;border:1px solid #f5c2c2;color:#8a1c1c;border-radius:8px;padding:12px;margin-bottom:16px}
 .ok{background:#eaf7ee;border:1px solid #bfe5c9;border-radius:8px;padding:12px;margin-bottom:16px}
 a{color:#1A5FE0}
+.pw-wrap{position:relative}.pw-wrap input{padding-right:48px}
+.pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);margin:0;padding:0;width:40px;height:40px;
+display:inline-flex;align-items:center;justify-content:center;background:transparent;color:#5b6576;border:0;
+border-radius:8px}.pw-eye[hidden]{display:none}.pw-eye:hover{color:#15233F;background:#eef2f8}
+.pw-eye:focus-visible{outline:2px solid #1A5FE0;outline-offset:1px}
+.pw-eye .i-hide,.pw-eye.on .i-show{display:none}.pw-eye.on .i-hide{display:inline}
 """
 
 
@@ -52,7 +97,7 @@ def page(title: str, body: str, status_code: int = 200) -> HTMLResponse:
         f'<meta name="robots" content="noindex,nofollow"><title>{escape(title)} | {company}</title>'
         f"<style>{STYLE}</style></head><body><main>"
         f'<div class="brand"><span>{company[:4].lower()}</span>{company[4:].lower()} · Team Hub</div>'
-        f"{body}</main></body></html>"
+        f"{body}</main><script>{SHOW_HIDE_JS}</script></body></html>"
     )
     return HTMLResponse(html, status_code=status_code, headers={"Content-Security-Policy": PAGE_CSP})
 
@@ -172,11 +217,11 @@ def password_form(action: str, heading: str, token: str, error: str | None = Non
         f'<div class="card"><h1>{escape(heading)}</h1>{err}'
         f'<form method="post" action="{action}"><input type="hidden" name="token" value="{escape(token)}">'
         f'<label for="pw">New password <span class="muted">(at least {MIN_PASSWORD_LENGTH} characters)</span></label>'
-        f'<input id="pw" name="password" type="password" autocomplete="new-password" minlength="{MIN_PASSWORD_LENGTH}" required>'
-        f'<label for="pw2">Repeat the password</label>'
-        f'<input id="pw2" name="confirm" type="password" autocomplete="new-password" required>'
-        f"{code}"
-        f'<button type="submit">Save password</button></form></div>'
+        + password_input("pw", "password", f'autocomplete="new-password" minlength="{MIN_PASSWORD_LENGTH}" required')
+        + '<label for="pw2">Repeat the password</label>'
+        + password_input("pw2", "confirm", 'autocomplete="new-password" required')
+        + code
+        + '<button type="submit">Save password</button></form></div>'
     )
 
 

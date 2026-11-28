@@ -108,7 +108,7 @@ export function MemberProfile() {
       <section className="card summary-card">
         <div>
           <p className="card-title">{offer?.role ?? "Team member"}</p>
-          <p className="card-sub">{p.email}</p>
+          <p className="card-sub">{p.email}{p.login_email && ` · signs in with ${p.login_email}`}</p>
           {st && (
             <span className={`chip ${st.cls}`} style={{ marginTop: 8 }}>
               {st.label}
@@ -312,10 +312,16 @@ function RateReview({ person, rates, onSaved }: { person: Person; rates: RatePer
 }
 
 function EditPerson({ person, onClose, onSaved }: { person: Person; onClose: () => void; onSaved: () => void }) {
-  const [f, setF] = useState({ full_name: person.full_name, email: person.email, phone: person.phone ?? "", fee_terms: person.fee_terms });
+  const [f, setF] = useState({
+    full_name: person.full_name,
+    email: person.email,
+    login_email: person.login_email ?? "",
+    phone: person.phone ?? "",
+    fee_terms: person.fee_terms,
+  });
   const [error, setError] = useState<unknown>(null);
   const save = useMutation({
-    mutationFn: () => api(`/api/people/${person.id}`, { method: "PATCH", body: JSON.stringify({ ...f, phone: f.phone.trim() || null }) }),
+    mutationFn: () => api(`/api/people/${person.id}`, { method: "PATCH", body: JSON.stringify({ ...f, login_email: f.login_email.trim() || null, phone: f.phone.trim() || null }) }),
     onSuccess: onSaved,
     onError: setError,
   });
@@ -325,8 +331,11 @@ function EditPerson({ person, onClose, onSaved }: { person: Person; onClose: () 
         <Field id="pe-name" label="Full name">
           <input id="pe-name" className="input" maxLength={200} value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} />
         </Field>
-        <Field id="pe-email" label="Email address">
+        <Field id="pe-email" label="Personal email" hint="Offer and account emails are sent here.">
           <input id="pe-email" className="input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        </Field>
+        <Field id="pe-login" label="Team Hub sign-in email" hint="Leave empty to sign in with the personal email. Changing it moves their account.">
+          <input id="pe-login" className="input" type="email" value={f.login_email} onChange={(e) => setF({ ...f, login_email: e.target.value })} />
         </Field>
         <Field id="pe-phone" label="Phone">
           <input id="pe-phone" className="input" type="tel" maxLength={40} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />

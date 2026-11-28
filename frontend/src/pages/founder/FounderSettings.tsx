@@ -11,6 +11,7 @@ import { PasswordDialog } from "../member/MemberSettings";
 import { ApiKeysCard } from "./ApiKeys";
 import "../overview.css";
 import "../pages.css";
+import { PasswordInput } from "../../components/PasswordInput";
 
 /** Emails the backend sends to the founder (jobs.py, me.py, offers.py); each can be switched off. */
 const NOTIFICATIONS: { key: keyof NotificationPrefs; title: string; sub: string }[] = [
@@ -329,10 +330,8 @@ function CompanyDialog({ bank, current, onClose, onDone }: { bank: boolean; curr
           </Field>
         ))}
         <Field id="co-password" label="Your current password" hint="Needed for any change: these details tell clients how to pay you.">
-          <input
+          <PasswordInput
             id="co-password"
-            className="input"
-            type="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

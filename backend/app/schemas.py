@@ -88,12 +88,16 @@ class MeOut(BaseModel):
 class PersonCreate(BaseModel):
     full_name: str = Field(min_length=2, max_length=200)
     email: EmailStr
+    login_email: EmailStr | None = Field(
+        default=None, description="Team Hub sign-in email if different from the contact email, e.g. their company address"
+    )
     phone: str | None = Field(default=None, max_length=40)
 
 
 class PersonUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=200)
     email: EmailStr | None = None
+    login_email: EmailStr | None = Field(default=None, description="Send null to sign in with the contact email")
     phone: str | None = Field(default=None, max_length=40)
     rate_bp: int | None = None
     rate_review_note: str | None = Field(default=None, max_length=2000)
@@ -121,6 +125,8 @@ class PersonOut(ORM):
     id: int
     full_name: str
     email: str
+    login_email: str | None = None
+    sign_in_email: str = ""
     phone: str | None
     status: str
     rate_bp: int

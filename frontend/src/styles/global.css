@@ -60,6 +60,16 @@ td.num, .row-sub.num { white-space: nowrap; }
 .input::placeholder { color: var(--muted); }
 .input:focus { outline: none; border-color: var(--brand); background: var(--surface); box-shadow: 0 0 0 3px var(--brand-tint); }
 .input[aria-invalid="true"] { border-color: var(--danger); }
+.password-field { position: relative; }
+.password-field .input { padding-right: 46px; }
+.password-toggle {
+  position: absolute; top: 50%; right: 4px; transform: translateY(-50%);
+  width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: var(--radius); background: transparent; color: var(--muted); cursor: pointer;
+}
+.password-toggle:hover { color: var(--ink); background: var(--chip); }
+.password-toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; color: var(--ink); }
+.password-field .input::-ms-reveal, .password-field .input::-ms-clear { display: none; }
 .form-error {
   display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius);
   background: var(--danger-tint); color: var(--danger); font-size: 12px; font-weight: 500;

@@ -25,6 +25,7 @@ from ..schemas import (
 from ..security import decrypt_json, encrypt_json
 from ..services import (
     MANUAL_STAGE_MOVES,
+    account_mail_to,
     audit,
     complete_onboarding_item,
     issue_action_token,
@@ -49,6 +50,7 @@ def person_out(p: Person) -> PersonOut:
     out = PersonOut.model_validate(p)
     out.rate_bp = current_rate(p)  # from the rate history, so a review dated ahead takes effect on its date
     out.has_sensitive_details = bool(p.sensitive_enc)
+    out.sign_in_email = p.sign_in_email
     out.avatar_url = avatar_url(p.account)
     return out
 
@@ -58,6 +60,37 @@ def get_person(db: Session, person_id: int) -> Person:
     if not person:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Person not found")
     return person
+
+
+def check_login_email(db: Session, person: Person, value: str | None) -> str | None:
+    """Validate a sign-in email: unique among people and not someone else's account. Same as contact = none."""
+    if not value:
+        return None
+    email = value.strip().lower()
+    if email == (person.email or "").lower():
+        return None
+    q = select(Person).where(Person.login_email == email)
+    if person.id:
+        q = q.where(Person.id != person.id)
+    if db.scalar(q) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Another person already signs in with that email")
+    user = db.scalar(select(User).where(User.email == email))
+    if user is not None and (user.role != "member" or user.person_id not in (None, person.id)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That email already belongs to another Team Hub account")
+    return email
+
+
+def sync_account_email(db: Session, person: Person, admin: User) -> None:
+    """If the person already has a Team Hub account, move it to their new sign-in email."""
+    user = db.scalar(select(User).where(User.person_id == person.id, User.role == "member"))
+    if user is None or user.email == person.sign_in_email:
+        return
+    taken = db.scalar(select(User).where(User.email == person.sign_in_email, User.id != user.id))
+    if taken is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That email already belongs to another Team Hub account")
+    before = user.email
+    user.email = person.sign_in_email
+    audit(db, admin.email, "user.sign_in_email_change", "user", user.id, {"email": before}, {"email": user.email})
 
 
 @router.get("/people", response_model=list[PersonOut])
@@ -71,6 +104,7 @@ def list_people(stage: str | None = None, db: Session = Depends(get_db), _: User
 @router.post("/people", response_model=PersonOut, status_code=201)
 def create_person(body: PersonCreate, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     person = Person(full_name=body.full_name.strip(), email=body.email.lower(), phone=body.phone)
+    person.login_email = check_login_email(db, person, body.login_email)
     db.add(person)
     db.flush()
     audit(db, admin.email, "person.create", "person", person.id, after={"stage": person.status})
@@ -121,8 +155,13 @@ def update_person(person_id: int, body: PersonUpdate, db: Session = Depends(get_
             {"rate_bp": rate_then},
             {"rate_bp": new_rate, "effective_from": str(effective_from), "rate_period_id": period.id},
         )
+    sign_in_changed = "login_email" in changes
+    if sign_in_changed:
+        person.login_email = check_login_email(db, person, changes.pop("login_email"))
     for key, value in changes.items():
         setattr(person, key, value.lower() if key == "email" and value else value)
+    if sign_in_changed:
+        sync_account_email(db, person, admin)
     audit(
         db,
         admin.email,
@@ -325,11 +364,12 @@ def resend_invite(
     background.add_task(
         send_email,
         OutgoingEmail(
-            to=user.email,
+            to=account_mail_to(user),
             subject=f"Your {settings.company_name} Team Hub account",
             text=(
                 f"Hi {person.full_name},\n\nSet your Team Hub password here (valid for 7 days):\n"
-                f"{link('/set-password?token=' + token)}\n\n{settings.company_name}"
+                f"{link('/set-password?token=' + token)}\n\n"
+                f"You sign in with: {user.email}\n\n{settings.company_name}"
             ),
         ),
     )

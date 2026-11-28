@@ -46,7 +46,7 @@ from ..security import (
     verify_password,
     verify_totp,
 )
-from ..services import audit, issue_action_token, link, revoke_sessions
+from ..services import account_mail_to, audit, issue_action_token, link, revoke_sessions
 from ..sessions import end_session, renew_session, start_session
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -125,7 +125,7 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
             return True
         if n == totp_limit:  # exactly one request reaches the limit, so the alert goes out once
             audit(db, "anonymous", "auth.totp_lock", "user", user.id)
-            _send_totp_alert(user.email)
+            _send_totp_alert(account_mail_to(user))
         return False
 
     if not account_reserved:
@@ -193,7 +193,7 @@ def apply_password_token(db: Session, token: str, password: str, totp_code: str 
             if n == limit:
                 audit(db, "anonymous", "auth.totp_lock", "user", user.id)
                 db.commit()
-                _send_totp_alert(user.email)
+                _send_totp_alert(account_mail_to(user))
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST, "That two-factor code is wrong. Check your authenticator app and try again."
             )
@@ -231,10 +231,10 @@ def forgot_password(body: ForgotPasswordIn, background: BackgroundTasks, db: Ses
         background.add_task(
             send_email,
             OutgoingEmail(
-                to=user.email,
+                to=account_mail_to(user),
                 subject=f"Reset your {settings.company_name} Team Hub password",
                 text=(
-                    "Someone asked to reset the password for this Team Hub account. "
+                    f"Someone asked to reset the password for the Team Hub account {user.email}. "
                     f"If it was you, choose a new password here (valid for {RESET_LINK_HOURS} hour):\n\n"
                     f"{link('/reset-password?token=' + token)}\n\n"
                     "If it wasn't you, ignore this email: your password stays the same."

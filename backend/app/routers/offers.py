@@ -197,14 +197,30 @@ def send_offer(offer_id: int, background: BackgroundTasks, db: Session = Depends
     offer_link = link(f"/offer/{token}")
     background.add_task(
         send_email,
-        offer_email(offer.person.email, offer.person.full_name, offer.role, offer.reference, offer.deadline, offer_link),
+        offer_email(
+            offer.person.email,
+            offer.person.full_name,
+            offer.role,
+            offer.reference,
+            offer.deadline,
+            offer_link,
+            sign_in_email=offer.person.sign_in_email,
+        ),
     )
     return offer_out(offer, OfferSentOut, offer_link=offer_link)
 
 
-def offer_email(to: str, name: str, role: str, reference: str, deadline: date, offer_link: str) -> OutgoingEmail:
+def offer_email(
+    to: str, name: str, role: str, reference: str, deadline: date, offer_link: str, sign_in_email: str | None = None
+) -> OutgoingEmail:
     """The email a candidate receives; the preview below uses the same text so what you see is what is sent."""
     settings = get_settings()
+    sign_in = (
+        "If you accept, we will email you here a link to create your own Team Hub password.\n"
+        f"You will sign in to the Team Hub with: {sign_in_email}\n\n"
+        if sign_in_email
+        else ""
+    )
     return OutgoingEmail(
         to=to,
         subject=f"Your offer from {settings.company_name}: {role} ({reference})",
@@ -213,6 +229,7 @@ def offer_email(to: str, name: str, role: str, reference: str, deadline: date, o
             f"{settings.company_name} would like to offer you the role of {role}.\n\n"
             f"Read the offer and accept or decline here (this link is personal to you):\n{offer_link}\n\n"
             f"Please respond by {deadline:%d %B %Y}.\n\n"
+            f"{sign_in}"
             f"Kind regards,\n{settings.company_name}"
         ),
         reply_to=settings.admin_notify_email or None,
@@ -244,6 +261,7 @@ def preview_offer_email(body: OfferEmailPreviewIn, db: Session = Depends(get_db)
         "reference given when sent",
         body.deadline,
         "(their personal link is created when you send)",
+        sign_in_email=person.sign_in_email,
     )
     return OfferEmailPreviewOut(to=msg.to, subject=msg.subject, text=msg.text)
 
@@ -442,9 +460,11 @@ def accept_offer(token: str, body: AcceptIn, request: Request, background: Backg
     # Team member account: they choose their own password from an emailed link.
     settings = get_settings()
     setup_link = None
-    user = db.scalar(select(User).where(User.email == person.email))
+    # They sign in with their sign-in email (e.g. a company address); the welcome email goes to their contact email.
+    account_email = person.sign_in_email
+    user = db.scalar(select(User).where(User.email == account_email))
     if user is None:
-        user = User(email=person.email, role="member", person_id=person.id)
+        user = User(email=account_email, role="member", person_id=person.id)
         db.add(user)
         db.flush()
     if user.role == "member":
@@ -475,7 +495,12 @@ def accept_offer(token: str, body: AcceptIn, request: Request, background: Backg
             text=(
                 f"Hi {person.full_name},\n\nThank you for accepting the role of {offer.role}. "
                 "A copy of your acceptance record is attached.\n\n"
-                + (f"Set your Team Hub password here (valid for 7 days):\n{setup_link}\n\n" if setup_link else "")
+                + (
+                    f"Create your own Team Hub password here (valid for 7 days):\n{setup_link}\n\n"
+                    f"You sign in with: {account_email}\n\n"
+                    if setup_link
+                    else ""
+                )
                 + f"We'll be in touch about next steps.\n\n{settings.company_name}"
             ),
             attachments=[(f"{offer.reference}-acceptance.pdf", record, "application/pdf")],

@@ -121,3 +121,14 @@ def issue_action_token(db: Session, user: User, purpose: str, valid_for: timedel
 
 def link(path: str) -> str:
     return f"{get_settings().frontend_url.rstrip('/')}{path}"
+
+
+def account_mail_to(user: User) -> str:
+    """Where a team member's account emails go (set-password, reset, security alerts).
+
+    A team member may sign in with a company address while reading their personal email, so mail goes to the
+    contact email on their person record. The founder and anyone without a person record get it at their sign-in email.
+    """
+    if user.role == "member" and user.person is not None and user.person.email:
+        return user.person.email
+    return user.email
