@@ -4,6 +4,12 @@ All notable changes to the SaxsProjects Team Hub. Versions follow [Semantic Vers
 MAJOR for changes that break how people or data work, MINOR for new features, PATCH for fixes.
 Each release is tagged `vX.Y.Z` and published on GitHub Releases with its packages.
 
+## [2.3.1] - 2026-11-28
+
+### Changed
+- Offer emails and the offer page now say to respond before midnight (South African time) on the deadline,
+  which is when the personal link stops working.
+
 ## [2.3.0] - 2026-11-28
 
 ### Added
