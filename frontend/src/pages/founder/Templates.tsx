@@ -81,7 +81,7 @@ export function Templates() {
       </PageHead>
       <Done text={done} />
       <div className="toolbar">
-        <input className="input" type="search" placeholder="Search templates" aria-label="Search templates" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input name="template-search" className="input" type="search" placeholder="Search templates" aria-label="Search templates" value={search} onChange={(e) => setSearch(e.target.value)} />
         <Tabs<Filter>
           label="Filter templates"
           value={filter}
@@ -96,7 +96,7 @@ export function Templates() {
           ]}
         />
         <label className="row-sub" style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived
+          <input name="show-archived" type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived
         </label>
       </div>
 

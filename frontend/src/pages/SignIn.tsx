@@ -89,7 +89,7 @@ function Unlock({ device, onOtherAccount }: { device: TrustedDeviceInfo; onOther
         )}
         {usePassword ? (
           <>
-            <input type="email" autoComplete="username" value={device.email} readOnly hidden />
+            <input name="username" type="email" autoComplete="username" value={device.email} readOnly hidden />
             <div className="field">
               <label htmlFor="unlock-password">Password</label>
               <PasswordInput
@@ -248,7 +248,7 @@ function FullSignIn() {
         </div>
         <div className="auth-row-between">
           <label className="auth-check">
-            <input type="checkbox" checked={trust} onChange={(e) => setTrust(e.target.checked)} />
+            <input name="trust-device" type="checkbox" checked={trust} onChange={(e) => setTrust(e.target.checked)} />
             <span>Keep me signed in on this device</span>
           </label>
           <a className="link-btn" href={`${API_URL}/forgot-password`}>

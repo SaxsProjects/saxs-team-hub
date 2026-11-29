@@ -80,7 +80,7 @@ export function Projects() {
         />
         <label className="search-box">
           <Search size={15} aria-hidden="true" />
-          <input type="search" placeholder="Search projects" aria-label="Search projects" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input name="project-search" type="search" placeholder="Search projects" aria-label="Search projects" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
       </div>
 

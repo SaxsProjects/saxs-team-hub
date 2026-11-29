@@ -34,6 +34,23 @@ function notify() {
 // the tab someone is working in.
 const ACTIVITY_KEY = "teamhub.lastActivity";
 const SIGNED_OUT_KEY = "teamhub.signedOut";
+// A hint only (no secret): "0" once this browser's sign-in is known to have ended, so a page load
+// doesn't ask the server to resume a session that isn't there (that 401 shows up in the console).
+// Missing means unknown, so the first load after an update still resumes as before.
+const SIGNED_IN_HINT_KEY = "teamhub.signedInHint";
+
+function setSignedInHint(signedIn: boolean): void {
+  try {
+    storage("local")?.setItem(SIGNED_IN_HINT_KEY, signedIn ? "1" : "0");
+  } catch {
+    /* storage full or blocked: the hint is optional */
+  }
+}
+
+/** False when this browser is known to be signed out; resuming would only get a 401. */
+export function mayHaveSession(): boolean {
+  return storage("local")?.getItem(SIGNED_IN_HINT_KEY) !== "0";
+}
 
 function storage(kind: "local" | "session"): Storage | null {
   try {
@@ -76,6 +93,7 @@ function setSignOutPending(pending: boolean): void {
 export function setSession(token: string, expiresInSeconds: number): void {
   session = { token, expiresAt: Date.now() + expiresInSeconds * 1000 };
   setSignOutPending(false); // a new sign-in replaces any pending sign-out
+  setSignedInHint(true);
   scheduleRenewal();
   notify();
 }
@@ -118,7 +136,10 @@ export function renew(): Promise<boolean> {
       });
       if (!res.ok) {
         // 401/403: the sign-in has ended. Anything else (busy, restarting) is temporary: keep it.
-        if (res.status === 401 || res.status === 403) clearSession();
+        if (res.status === 401 || res.status === 403) {
+          setSignedInHint(false);
+          clearSession();
+        }
         return false;
       }
       const body = (await res.json()) as { access_token: string; expires_in: number };
@@ -137,6 +158,7 @@ export function renew(): Promise<boolean> {
 export async function signOutHere(): Promise<boolean> {
   // Remember the sign-out until the server confirms it, so a reload cannot resume the session.
   setSignOutPending(true);
+  setSignedInHint(false);
   clearSession();
   try {
     const res = await fetch(`${API_URL}/api/auth/logout`, {

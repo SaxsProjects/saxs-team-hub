@@ -1,4 +1,4 @@
-import { api, clearSession, hasSession, idleFor, renew, setSession, signOutHere, signOutPending } from "./client";
+import { api, clearSession, hasSession, idleFor, mayHaveSession, renew, setSession, signOutHere, signOutPending } from "./client";
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -73,5 +73,35 @@ describe("signing out and temporary failures", () => {
   it("activity in another tab counts", () => {
     localStorage.setItem("teamhub.lastActivity", String(Date.now()));
     expect(idleFor()).toBeLessThan(1_000);
+  });
+});
+
+describe("remembering a sign-out between page loads", () => {
+  beforeEach(() => localStorage.removeItem("teamhub.signedInHint"));
+
+  it("tries to resume when nothing is known yet", () => {
+    expect(mayHaveSession()).toBe(true);
+  });
+
+  it("stops trying once the server has refused a renewal, until the next sign-in", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(401, { detail: "Your sign-in has ended." })));
+    await renew();
+    expect(mayHaveSession()).toBe(false);
+    setSession("t", 900);
+    expect(mayHaveSession()).toBe(true);
+  });
+
+  it("stops trying after signing out here", async () => {
+    setSession("t", 900);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+    await signOutHere();
+    expect(mayHaveSession()).toBe(false);
+  });
+
+  it("keeps trying when the server is only busy", async () => {
+    setSession("t", 900);
+    vi.stubGlobal("fetch", vi.fn(async () => json(503, { detail: "busy" })));
+    await renew();
+    expect(mayHaveSession()).toBe(true);
   });
 });

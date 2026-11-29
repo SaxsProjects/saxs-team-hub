@@ -13,6 +13,7 @@ import {
   setSession,
   signOutHere,
   signOutPending,
+  mayHaveSession,
 } from "../api/client";
 import type { Me, PasskeyOptions, TokenOut, TrustedDeviceInfo } from "../api/types";
 import { signWithPasskey } from "../lib/passkey";
@@ -64,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!resuming) return;
     let cancelled = false;
     // A sign-out that didn't reach the server is retried first, and the session is not resumed.
-    const start = signOutPending() ? signOutHere() : renew();
+    const start = signOutPending() ? signOutHere() : mayHaveSession() ? renew() : Promise.resolve(false);
     void start.finally(() => !cancelled && setResuming(false));
     return () => {
       cancelled = true;

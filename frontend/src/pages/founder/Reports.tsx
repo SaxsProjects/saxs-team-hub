@@ -32,7 +32,7 @@ export function Reports() {
       <div className="toolbar">
         <label className="row-sub" style={{ display: "flex", gap: 8, alignItems: "center" }}>
           Month
-          <input className="input" type="month" max={thisMonth} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ width: 180 }} />
+          <input name="report-month" className="input" type="month" max={thisMonth} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ width: 180 }} />
         </label>
       </div>
       {report.isError ? (
