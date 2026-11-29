@@ -248,3 +248,11 @@ def test_two_factor_screens_stop_password_guessing(client, admin):
     assert codes[0] == 400 and codes[-1] == 429
     # The right password is refused too while the account is cooling down.
     assert client.post("/api/auth/2fa/setup", headers=member, json={"password": "member-password-123"}).status_code == 429
+
+
+def test_guessing_on_the_two_factor_screen_never_locks_the_owner_out_of_signing_in(client, admin):
+    _, member = hire(client, admin, "Junior Developer")
+    for i in range(15):
+        client.post("/api/auth/2fa/setup", headers=member, json={"password": f"guess-{i}"})
+    r = client.post("/api/auth/login", json={"email": "lerato@saxsprojects.co.za", "password": "member-password-123"})
+    assert r.status_code == 200

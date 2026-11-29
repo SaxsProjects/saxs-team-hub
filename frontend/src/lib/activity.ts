@@ -10,6 +10,7 @@ const TITLES: Record<string, string> = {
   "template.restore": "Template restored",
   "auth.2fa_enabled": "Two-factor turned on",
   "auth.2fa_disabled": "Two-factor turned off",
+  "auth.2fa_change_locked": "Too many wrong tries turning two-factor on or off",
   "auth.reset_requested": "Password reset requested",
   "auth.reset_password": "Password reset",
   "auth.set_password": "Password set",

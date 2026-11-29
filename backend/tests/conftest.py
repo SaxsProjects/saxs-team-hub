@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app import emailer  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
-from app.deps import account_failures, login_failures, reset_requests, totp_failures  # noqa: E402
+from app.deps import account_failures, login_failures, reset_requests, totp_failures, two_factor_changes  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import User  # noqa: E402
 from app.security import hash_password  # noqa: E402
@@ -36,6 +36,7 @@ def fresh_db():
     account_failures.clear()
     totp_failures.clear()
     reset_requests.clear()
+    two_factor_changes.clear()
     yield
 
 
