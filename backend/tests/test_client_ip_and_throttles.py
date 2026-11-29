@@ -91,7 +91,7 @@ def test_spread_out_guessing_locks_the_account(client, admin):
 
 
 def test_owner_with_two_factor_gets_in_during_an_account_lock(client, admin):
-    secret = client.post("/api/auth/2fa/setup", headers=admin).json()["secret"]
+    secret = client.post("/api/auth/2fa/setup", headers=admin, json={"password": ADMIN_PASSWORD}).json()["secret"]
     assert client.post("/api/auth/2fa/enable", headers=admin, json={"code": pyotp.TOTP(secret).now()}).status_code == 204
     for i in range(50):
         login(client, f"guess-{i}", f"203.0.113.{i}")
@@ -144,7 +144,7 @@ def test_reset_emails_are_limited_per_account(client, admin):
 
 
 def enable_2fa(client, admin) -> str:
-    secret = client.post("/api/auth/2fa/setup", headers=admin).json()["secret"]
+    secret = client.post("/api/auth/2fa/setup", headers=admin, json={"password": ADMIN_PASSWORD}).json()["secret"]
     assert client.post("/api/auth/2fa/enable", headers=admin, json={"code": pyotp.TOTP(secret).now()}).status_code == 204
     return secret
 

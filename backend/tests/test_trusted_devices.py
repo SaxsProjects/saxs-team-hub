@@ -154,7 +154,7 @@ def test_trusted_device_remembers_the_account_and_unlocks_with_the_password(clie
 def test_unlock_skips_two_factor_but_a_new_device_still_needs_it(client):
     make_admin()
     r = login(client, trust=False)
-    secret = client.post("/api/auth/2fa/setup", headers=bearer(r)).json()["secret"]
+    secret = client.post("/api/auth/2fa/setup", headers=bearer(r), json={"password": ADMIN_PASSWORD}).json()["secret"]
     assert client.post("/api/auth/2fa/enable", headers=bearer(r), json={"code": pyotp.TOTP(secret).now()}).status_code == 204
 
     assert login(client).json()["detail"] == "totp_required"  # a new device: password and code
@@ -272,7 +272,7 @@ def test_forget_device_for_another_account(client):
 def test_reset_needs_two_factor_code_and_untrusts_every_device(client):
     make_admin()
     r = login(client, trust=False)
-    secret = client.post("/api/auth/2fa/setup", headers=bearer(r)).json()["secret"]
+    secret = client.post("/api/auth/2fa/setup", headers=bearer(r), json={"password": ADMIN_PASSWORD}).json()["secret"]
     client.post("/api/auth/2fa/enable", headers=bearer(r), json={"code": pyotp.TOTP(secret).now()})
     assert login(client, totp_code=pyotp.TOTP(secret).now()).status_code == 200  # this device is trusted
 

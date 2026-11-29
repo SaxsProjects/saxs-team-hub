@@ -1,10 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { post } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { PasswordInput } from "./PasswordInput";
-import { Dialog, Field, FormError, Skeleton } from "./ui";
+import { Dialog, Field, FormError } from "./ui";
 import "./roles.css";
 
 interface Setup {
@@ -27,18 +27,25 @@ export function TwoFactorDialog({ onClose, onDone }: { onClose: () => void; onDo
   const [code, setCode] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [showKey, setShowKey] = useState(false);
-  const setup = useQuery({
-    queryKey: ["2fa-setup"],
-    queryFn: () => post<Setup>("/api/auth/2fa/setup"),
-    staleTime: Infinity,
-    gcTime: 0,
-    retry: false,
+  const [password, setPassword] = useState("");
+  // Step 1 confirms the password (so a borrowed session can't add someone else's phone); step 2 shows the QR code.
+  const setup = useMutation({
+    mutationFn: () => post<Setup>("/api/auth/2fa/setup", { password }),
+    onSuccess: () => (setPassword(""), setError(null)),
+    onError: setError,
   });
   const enable = useMutation({
     mutationFn: () => post("/api/auth/2fa/enable", { code: code.trim() }),
     onSuccess: () => (refresh(), onDone()),
     onError: setError,
   });
+
+  function confirmPassword(e: FormEvent) {
+    e.preventDefault();
+    if (!password) return setError("Enter your password.");
+    setError(null);
+    setup.mutate();
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -49,54 +56,90 @@ export function TwoFactorDialog({ onClose, onDone }: { onClose: () => void; onDo
 
   return (
     <Dialog title="Turn on two-factor" onClose={onClose}>
-      <form onSubmit={submit} noValidate style={{ display: "grid", gap: 14 }}>
-        <ol className="tf-steps">
-          <li>
-            Open an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or Zoho OneAuth.
-          </li>
-          <li>Add an account and scan this QR code{setup.data?.qr_svg ? "" : " (or type the setup key)"}.</li>
-          <li>Type the 6-digit code the app shows.</li>
-        </ol>
-        {setup.isPending && <Skeleton h={180} />}
-        <FormError error={setup.error} />
-        {setup.data?.qr_svg && (
-          <div className="tf-qr" role="img" aria-label="QR code to add the Team Hub to your authenticator app">
-            <img src={setup.data.qr_svg} alt="" width={180} height={180} />
-          </div>
-        )}
-        {setup.data && (
-          <>
-            <button type="button" className="link-btn" style={{ justifySelf: "start" }} onClick={() => setShowKey(!showKey)} aria-expanded={showKey}>
-              {showKey ? "Hide the setup key" : "Can’t scan? Type a key instead"}
+      {!setup.data ? (
+        <form onSubmit={confirmPassword} noValidate style={{ display: "grid", gap: 14 }}>
+          <p className="detail-p">First, confirm it’s you. Then you’ll scan a QR code with an authenticator app on your phone.</p>
+          <Field id="tf-password" label="Your password">
+            <PasswordInput
+              id="tf-password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+          <FormError error={error} />
+          <div className="form-actions">
+            <button type="button" className="btn btn-secondary" onClick={onClose}>
+              Cancel
             </button>
-            {showKey && (
-              <Field id="tf-key" label="Setup key">
-                <input id="tf-key" className="input num" readOnly value={setup.data.secret.replace(/(.{4})/g, "$1 ").trim()} onFocus={(e) => e.target.select()} />
-              </Field>
-            )}
-          </>
-        )}
-        <Field id="tf-code" label="6-digit code">
-          <input
-            id="tf-code"
-            className="input num"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-          />
-        </Field>
-        <FormError error={error} />
-        <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="btn btn-primary" disabled={enable.isPending || !setup.data}>
-            {enable.isPending ? "Turning on…" : "Turn on"}
-          </button>
-        </div>
-      </form>
+            <button className="btn btn-primary" disabled={setup.isPending}>
+              {setup.isPending ? "Checking…" : "Continue"}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <form onSubmit={submit} noValidate style={{ display: "grid", gap: 14 }}>
+          <ol className="tf-steps">
+            <li>
+              Open an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or Zoho OneAuth.
+            </li>
+            <li>
+              Add an account and scan this QR code
+              {setup.data?.qr_svg ? "" : " (or type the setup key)"}.
+            </li>
+            <li>Type the 6-digit code the app shows.</li>
+          </ol>
+          {setup.data?.qr_svg && (
+            <div className="tf-qr" role="img" aria-label="QR code to add the Team Hub to your authenticator app">
+              <img src={setup.data.qr_svg} alt="" width={180} height={180} />
+            </div>
+          )}
+          {setup.data && (
+            <>
+              <button
+                type="button"
+                className="link-btn"
+                style={{ justifySelf: "start" }}
+                onClick={() => setShowKey(!showKey)}
+                aria-expanded={showKey}
+              >
+                {showKey ? "Hide the setup key" : "Can’t scan? Type a key instead"}
+              </button>
+              {showKey && (
+                <Field id="tf-key" label="Setup key">
+                  <input
+                    id="tf-key"
+                    className="input num"
+                    readOnly
+                    value={setup.data.secret.replace(/(.{4})/g, "$1 ").trim()}
+                    onFocus={(e) => e.target.select()}
+                  />
+                </Field>
+              )}
+            </>
+          )}
+          <Field id="tf-code" label="6-digit code">
+            <input
+              id="tf-code"
+              className="input num"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+            />
+          </Field>
+          <FormError error={error} />
+          <div className="form-actions">
+            <button type="button" className="btn btn-secondary" onClick={onClose}>
+              Cancel
+            </button>
+            <button className="btn btn-primary" disabled={enable.isPending || !setup.data}>
+              {enable.isPending ? "Turning on…" : "Turn on"}
+            </button>
+          </div>
+        </form>
+      )}
     </Dialog>
   );
 }
@@ -126,7 +169,13 @@ export function TurnOffTwoFactorDialog({ onClose, onDone }: { onClose: () => voi
       <form onSubmit={submit} noValidate style={{ display: "grid", gap: 14 }}>
         <p className="detail-p">Your account will only need your password to sign in. We recommend keeping two-factor on.</p>
         <Field id="tfo-pw" label="Password">
-          <PasswordInput id="tfo-pw" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
+          <PasswordInput
+            id="tfo-pw"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoFocus
+          />
         </Field>
         <Field id="tfo-code" label="6-digit code">
           <input
@@ -181,10 +230,16 @@ export function TwoFactorSetting({ onChanged }: { onChanged?: (text: string) => 
         </button>
       )}
       {dialog === "on" && (
-        <TwoFactorDialog onClose={() => setDialog(null)} onDone={() => (setDialog(null), onChanged?.("Two-factor authentication is on."))} />
+        <TwoFactorDialog
+          onClose={() => setDialog(null)}
+          onDone={() => (setDialog(null), onChanged?.("Two-factor authentication is on."))}
+        />
       )}
       {dialog === "off" && (
-        <TurnOffTwoFactorDialog onClose={() => setDialog(null)} onDone={() => (setDialog(null), onChanged?.("Two-factor authentication is off."))} />
+        <TurnOffTwoFactorDialog
+          onClose={() => setDialog(null)}
+          onDone={() => (setDialog(null), onChanged?.("Two-factor authentication is off."))}
+        />
       )}
     </div>
   );

@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { MyPayouts } from "./MyPayouts";
 import { MyTaskOrders } from "./MyTaskOrders";
 import { Onboarding } from "./Onboarding";
+import { TwoFactorDialog } from "../../components/TwoFactor";
 
 const auth = vi.hoisted(() => ({
   me: {
@@ -199,5 +200,27 @@ describe("Onboarding", () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText("Overview")).toBeInTheDocument();
+  });
+});
+
+describe("Turn on two-factor", () => {
+  it("asks for the password before showing the QR code", async () => {
+    const user = userEvent.setup();
+    const done = vi.fn();
+    const calls = renderPage(<TwoFactorDialog onClose={vi.fn()} onDone={done} />, {
+      "POST /api/auth/2fa/setup": { secret: "JBSWY3DPEHPK3PXP", otpauth_uri: "otpauth://totp/x", qr_svg: "data:image/svg+xml;base64,PHN2Zy8+" },
+      "POST /api/auth/2fa/enable": {},
+    });
+    expect(screen.queryByLabelText("6-digit code")).not.toBeInTheDocument(); // no QR code before the password
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText("Enter your password.")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Your password"), "my-password");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.type(await screen.findByLabelText("6-digit code"), "123456");
+    await user.click(screen.getByRole("button", { name: "Turn on" }));
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(calls.find((c) => c.url === "/api/auth/2fa/setup")?.body).toEqual({ password: "my-password" });
+    expect(calls.find((c) => c.url === "/api/auth/2fa/enable")?.body).toEqual({ code: "123456" });
   });
 });

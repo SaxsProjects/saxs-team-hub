@@ -34,6 +34,7 @@ from ..schemas import (
     TokenOut,
     TotpCodeIn,
     TotpDisableIn,
+    TotpSetupIn,
     TotpSetupOut,
 )
 from ..security import (
@@ -320,11 +321,26 @@ def _qr_svg(uri: str) -> str | None:
         return None
 
 
+def _reserve_attempt(user: User) -> None:
+    """Wrong passwords and codes on the two-factor screens share the account's sign-in code limit."""
+    settings = get_settings()
+    if not totp_failures.try_reserve(user.email, settings.totp_failures_per_account, settings.login_lockout_minutes * 60):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many wrong attempts. Try again later.")
+
+
 @router.post("/2fa/setup", response_model=TotpSetupOut)
-def totp_setup(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Start two-factor setup (founder and team): scan the QR code or type the key, then call /2fa/enable."""
+def totp_setup(body: TotpSetupIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Start two-factor setup (founder and team): confirm the password, scan the QR code, then call /2fa/enable.
+
+    The password check stops someone holding only a stolen session from adding their own phone and locking the
+    owner out.
+    """
     if user.totp_enabled:
         raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor is already on")
+    _reserve_attempt(user)
+    if not verify_password(user.password_hash, body.password):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The password is wrong")
+    totp_failures.refund(user.email)
     secret = new_totp_secret()
     user.totp_secret_enc = encrypt_text(secret)
     db.commit()
@@ -336,8 +352,12 @@ def totp_setup(user: User = Depends(current_user), db: Session = Depends(get_db)
 def totp_enable(body: TotpCodeIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.totp_enabled:
         raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor is already on")
+    if not user.totp_secret_enc:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Start two-factor setup first")
+    _reserve_attempt(user)
     if not verify_totp(decrypt_text(user.totp_secret_enc), body.code.strip()):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Wrong code. Check your phone's clock and try again.")
+    totp_failures.refund(user.email)
     user.totp_enabled = True
     audit(db, user.email, "auth.2fa_enabled", "user", user.id)
     if user.role == "member" and user.person is not None:
@@ -353,9 +373,7 @@ def totp_disable(body: TotpDisableIn, user: User = Depends(current_user), db: Se
     settings = get_settings()
     if user.role == "admin" and settings.admin_2fa_required:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Two-factor must stay on for the founder account")
-    window, limit = settings.login_lockout_minutes * 60, settings.totp_failures_per_account
-    if not totp_failures.try_reserve(user.email, limit, window):
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many wrong codes. Try again later.")
+    _reserve_attempt(user)
     password_ok = verify_password(user.password_hash, body.password)
     if not (password_ok and verify_totp(decrypt_text(user.totp_secret_enc), body.code.strip())):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The password or code is wrong")

@@ -17,7 +17,8 @@ Each release is tagged `vX.Y.Z` and published on GitHub Releases with its packag
   on two-factor (QR code), add banking details, share a GitHub username (developers), read the role's rules, set up
   the SaxsProjects mailbox, and open documents and Task Orders. Steps done in the hub tick themselves. When the last
   step is done the member sees a "fully set up" message and Onboarding disappears from their menu.
-- Everyone can turn on two-factor authentication in Settings with a QR code, and team members can turn it off with
+- Everyone can turn on two-factor authentication in Settings with a QR code (after confirming their password, so a
+  borrowed session can't add someone else's phone), and team members can turn it off with
   their password and a code.
 - Profile photo in Settings for everyone: upload, change, remove and download it as a JPEG, with steps to use the same
   photo in Zoho Mail (Zoho Mail has no way for other apps to change its photo).

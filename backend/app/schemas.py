@@ -66,6 +66,10 @@ class TotpCodeIn(BaseModel):
     code: str
 
 
+class TotpSetupIn(BaseModel):
+    password: str
+
+
 class NotificationPrefs(BaseModel):
     """Founder emails; each one can be switched off."""
 

@@ -124,7 +124,7 @@ def test_member_does_every_step_in_the_hub_then_onboarding_is_complete(client, a
     assert jpg.status_code == 200 and jpg.headers["content-type"] == "image/jpeg" and jpg.content[:3] == b"\xff\xd8\xff"
 
     # Two-factor, turned on in the Team Hub by the member.
-    setup = client.post("/api/auth/2fa/setup", headers=member)
+    setup = client.post("/api/auth/2fa/setup", headers=member, json={"password": "member-password-123"})
     assert setup.status_code == 200 and setup.json()["qr_svg"].startswith("data:image/svg+xml")
     assert client.post("/api/auth/2fa/enable", headers=member, json={"code": "000000"}).status_code == 400
     code = pyotp.TOTP(setup.json()["secret"]).now()
@@ -211,9 +211,9 @@ def test_founder_changes_a_role_and_the_checklist_follows(client, admin):
 
 def test_team_members_turn_two_factor_off_with_password_and_code(client, admin):
     _, member = hire(client, admin, "Operations & HR Administrator")
-    secret = client.post("/api/auth/2fa/setup", headers=member).json()["secret"]
+    secret = client.post("/api/auth/2fa/setup", headers=member, json={"password": "member-password-123"}).json()["secret"]
     client.post("/api/auth/2fa/enable", headers=member, json={"code": pyotp.TOTP(secret).now()})
-    assert client.post("/api/auth/2fa/setup", headers=member).status_code == 409
+    assert client.post("/api/auth/2fa/setup", headers=member, json={"password": "member-password-123"}).status_code == 409
     wrong = client.post("/api/auth/2fa/disable", headers=member, json={"code": pyotp.TOTP(secret).now(), "password": "nope"})
     assert wrong.status_code == 400
     ok = client.post(
@@ -230,3 +230,21 @@ def test_members_still_see_only_their_own_data(client, admin):
     _, member = hire(client, admin, "Operations & HR Administrator")
     assert client.get("/api/dashboard", headers=member).status_code == 403
     assert client.get("/api/people", headers=member).status_code == 403
+
+
+def test_turning_two_factor_on_needs_the_password(client, admin):
+    """A stolen session alone can't add the thief's phone and lock the owner out."""
+    _, member = hire(client, admin, "Content & Communications")
+    assert client.post("/api/auth/2fa/setup", headers=member, json={"password": "guess"}).status_code == 400
+    assert client.post("/api/auth/2fa/setup", headers=member, json={}).status_code == 422
+    # Without a setup there is nothing to confirm a code against.
+    assert client.post("/api/auth/2fa/enable", headers=member, json={"code": "123456"}).status_code == 409
+    assert client.get("/api/auth/me", headers=member).json()["totp_enabled"] is False
+
+
+def test_two_factor_screens_stop_password_guessing(client, admin):
+    _, member = hire(client, admin, "Junior Developer")
+    codes = [client.post("/api/auth/2fa/setup", headers=member, json={"password": f"guess-{i}"}).status_code for i in range(12)]
+    assert codes[0] == 400 and codes[-1] == 429
+    # The right password is refused too while the account is cooling down.
+    assert client.post("/api/auth/2fa/setup", headers=member, json={"password": "member-password-123"}).status_code == 429
