@@ -5,3 +5,6 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
 });
+
+// jsdom has no scrolling; the app scrolls to the top on each page change.
+window.scrollTo = (() => {}) as typeof window.scrollTo;

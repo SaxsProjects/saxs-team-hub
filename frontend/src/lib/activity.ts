@@ -9,6 +9,7 @@ const TITLES: Record<string, string> = {
   "template.archive": "Template archived",
   "template.restore": "Template restored",
   "auth.2fa_enabled": "Two-factor turned on",
+  "auth.2fa_disabled": "Two-factor turned off",
   "auth.reset_requested": "Password reset requested",
   "auth.reset_password": "Password reset",
   "auth.set_password": "Password set",
@@ -29,6 +30,7 @@ const TITLES: Record<string, string> = {
   "user.access": "Team access changed",
   "person.create": "Person added",
   "person.update": "Person details updated",
+  "person.github_username": "GitHub username shared",
   "person.stage": "Onboarding stage changed",
   "person.rate_change": "Rate reviewed",
   "person.rate_withdraw": "Rate review withdrawn",
@@ -97,7 +99,7 @@ export function describeAudit(entry: AuditEntry): { title: string; detail: strin
   const title = TITLES[entry.action] ?? fallbackTitle(entry.action);
   const number = (entry.after?.number ?? entry.after?.statement_number ?? entry.after?.reference ?? entry.after?.device) as string | undefined;
   const detail = number ? String(number) : entry.entity_id ? `${entry.entity.replace(/_/g, " ")} #${entry.entity_id}` : "";
-  const tone: ActivityTone = /locked|totp_lock|reused|untrusted|device_trusted|decline|cancel|expire|revoke/.test(entry.action)
+  const tone: ActivityTone = /locked|totp_lock|2fa_disabled|reused|untrusted|device_trusted|decline|cancel|expire|revoke/.test(entry.action)
     ? "amber"
     : /accept|confirm|paid|enabled|lock_shares/.test(entry.action)
     ? "success"

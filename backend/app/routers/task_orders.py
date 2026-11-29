@@ -32,7 +32,7 @@ from ..schemas import (
     TaskOrderOut,
     TaskOrderUpdate,
 )
-from ..services import audit, today_local
+from ..services import audit, complete_onboarding_item, today_local
 from ..terms import first_client_payment_date, review_due_date, task_fee_due_date
 from .people import get_person
 from .projects import ELIGIBLE_STAGES, next_statement_number
@@ -87,6 +87,7 @@ def create_task_order(body: TaskOrderIn, db: Session = Depends(get_db), admin: U
     )
     db.add(order)
     db.flush()
+    complete_onboarding_item(db, person, "first_task", admin.email)
     audit(
         db,
         admin.email,

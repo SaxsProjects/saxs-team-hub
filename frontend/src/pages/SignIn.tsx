@@ -1,6 +1,6 @@
 import { AlertCircle, ArrowLeft, Fingerprint } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { API_URL, signOutPending } from "../api/client";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { API_URL, onSignOutPendingChange, signOutPending } from "../api/client";
 import type { TrustedDeviceInfo } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { AuthLayout } from "../components/AuthLayout";
@@ -138,6 +138,8 @@ function Unlock({ device, onOtherAccount }: { device: TrustedDeviceInfo; onOther
 
 /** Sign in, then (for anyone with two-factor on) the "One more step." code screen. */
 function FullSignIn() {
+  // Re-checked when the server confirms the sign-out, so the warning only stays if it really failed.
+  const pendingSignOut = useSyncExternalStore(onSignOutPendingChange, signOutPending);
   const { signIn } = useAuth();
   const [trust, setTrust] = useState(personalDevice);
   const [step, setStep] = useState<"password" | "code">("password");
@@ -213,7 +215,7 @@ function FullSignIn() {
 
   return (
     <AuthLayout title={`${greeting()}.`} subtitle="Sign in to your workspace.">
-      {signOutPending() && (
+      {pendingSignOut && (
         <p className="form-note" role="status">
           You are signed out here. The server couldn't be reached to confirm it; reload this page once you're online.
         </p>
@@ -245,7 +247,7 @@ function FullSignIn() {
           />
         </div>
         <div className="auth-row-between">
-          <label className="check-row">
+          <label className="auth-check">
             <input type="checkbox" checked={trust} onChange={(e) => setTrust(e.target.checked)} />
             <span>Keep me signed in on this device</span>
           </label>

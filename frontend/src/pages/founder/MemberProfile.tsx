@@ -4,9 +4,10 @@ import { Check, FileText, Lock } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError, api, post } from "../../api/client";
-import type { DocumentInfo, MaskedBanking, OnboardingItem, Payout, Person, PersonStage, Pipeline, RatePeriod } from "../../api/types";
+import type { DocumentInfo, MaskedBanking, OnboardingItem, Payout, Person, PersonStage, Pipeline, RatePeriod, RoleKey } from "../../api/types";
 import { Dialog, Done, ErrorNote, Field, FormError, Skeleton } from "../../components/ui";
 import { fullDay, percent, rands, shortDay, todaySA } from "../../lib/format";
+import { ROLES } from "../../lib/roles";
 import { STAGE } from "./TeamOffers";
 import "../overview.css";
 import "../pages.css";
@@ -19,6 +20,13 @@ const DOC_TITLE: Record<string, string> = {
 };
 
 /** Which manual stage move the founder can make next (backend MANUAL_STAGE_MOVES). */
+/** Roles a team member can hold (the founder's own role is not offered). */
+const MEMBER_ROLE_KEYS = (Object.keys(ROLES) as RoleKey[]).filter((k) => k !== "founder_lead_developer");
+
+const WHO_LABEL: Record<OnboardingItem["who"], string> = { member: "Member", auto: "Member (in the hub)", founder: "Founder" };
+/** The first Task Order ticks itself too, but it is the founder who sends it. */
+const ownerOf = (i: OnboardingItem) => (i.key === "first_task" ? "You (automatic)" : WHO_LABEL[i.who]);
+
 const NEXT_STAGE: Partial<Record<PersonStage, { to: PersonStage; label: string }>> = {
   accepted: { to: "agreement_signed", label: "Mark agreement signed" },
   agreement_signed: { to: "onboarded", label: "Mark as onboarded" },
@@ -50,7 +58,7 @@ export function MemberProfile() {
   const view = useViewFile();
 
   const refresh = () => {
-    for (const k of [["person", id], ["people"], ["pipeline"], ["dashboard"]]) qc.invalidateQueries({ queryKey: k });
+    for (const k of [["person", id], ["people"], ["pipeline"], ["dashboard"], ["person-onboarding"]]) qc.invalidateQueries({ queryKey: k });
   };
   const tick = useMutation({
     mutationFn: (item: OnboardingItem) => api(`/api/onboarding/${item.id}`, { method: "PATCH", body: JSON.stringify({ done: !item.done }) }),
@@ -107,8 +115,16 @@ export function MemberProfile() {
 
       <section className="card summary-card">
         <div>
-          <p className="card-title">{offer?.role ?? "Team member"}</p>
+          <p className="card-title">{p.role_title ?? offer?.role ?? "Team member"}</p>
           <p className="card-sub">{p.email}{p.login_email && ` · signs in with ${p.login_email}`}</p>
+          {p.github_username && (
+            <p className="card-sub">
+              GitHub:{" "}
+              <a href={`https://github.com/${encodeURIComponent(p.github_username)}`} target="_blank" rel="noopener noreferrer">
+                {p.github_username}
+              </a>
+            </p>
+          )}
           {st && (
             <span className={`chip ${st.cls}`} style={{ marginTop: 8 }}>
               {st.label}
@@ -166,11 +182,21 @@ export function MemberProfile() {
                 <div className="check-text">
                   <p className="row-title">{i.item}</p>
                   <p className={`row-sub${!i.done && i === next ? " warning-text" : ""}`}>
-                    {i.done ? (i.done_at ? `Done ${shortDay(i.done_at)}` : "Done") : i.member_can_complete ? "Awaiting the member" : "Waiting for you"}
+                    {i.done
+                      ? i.done_at
+                        ? `Done ${shortDay(i.done_at)}`
+                        : "Done"
+                      : i.who === "founder"
+                        ? "Waiting for you"
+                        : i.key === "first_task"
+                          ? "Ticks itself when you send their first Task Order"
+                          : i.who === "auto"
+                            ? "Ticks itself when the member does it in the hub"
+                            : "Awaiting the member"}
                   </p>
                 </div>
-                <span className="owner">{i.member_can_complete ? "Member" : "Founder"}</span>
-                {(!i.member_can_complete || i.done) && (
+                <span className="owner">{ownerOf(i)}</span>
+                {(i.who === "founder" || i.done) && (
                   <button className="link-btn" disabled={tick.isPending} onClick={() => (setFailed(null), tick.mutate(i))}>
                     {i.done ? "Undo" : "Confirm"}
                   </button>
@@ -178,7 +204,17 @@ export function MemberProfile() {
               </li>
             ))}
           </ul>
-          {next && <p className="foot-note">Next step: {next.member_can_complete ? `${p.full_name.split(" ")[0]} completes “${next.item}”.` : `you confirm “${next.item}”.`}</p>}
+          {next && (
+            <p className="foot-note">
+              Next step:{" "}
+              {next.key === "first_task"
+                ? "send their first Task Order."
+                : next.who === "founder"
+                  ? `you confirm “${next.item}”.`
+                  : `${p.full_name.split(" ")[0]} completes “${next.item}”.`}
+            </p>
+          )}
+          {items.data && !next && <p className="foot-note success-text">Fully onboarded: every step is done.</p>}
         </section>
 
         <div className="stack" style={{ display: "grid", gap: 20 }}>
@@ -318,10 +354,15 @@ function EditPerson({ person, onClose, onSaved }: { person: Person; onClose: () 
     login_email: person.login_email ?? "",
     phone: person.phone ?? "",
     fee_terms: person.fee_terms,
+    role_key: person.role_key ?? "",
   });
   const [error, setError] = useState<unknown>(null);
   const save = useMutation({
-    mutationFn: () => api(`/api/people/${person.id}`, { method: "PATCH", body: JSON.stringify({ ...f, login_email: f.login_email.trim() || null, phone: f.phone.trim() || null }) }),
+    mutationFn: () =>
+      api(`/api/people/${person.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ ...f, login_email: f.login_email.trim() || null, phone: f.phone.trim() || null, role_key: f.role_key || null }),
+      }),
     onSuccess: onSaved,
     onError: setError,
   });
@@ -339,6 +380,16 @@ function EditPerson({ person, onClose, onSaved }: { person: Person; onClose: () 
         </Field>
         <Field id="pe-phone" label="Phone">
           <input id="pe-phone" className="input" type="tel" maxLength={40} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+        </Field>
+        <Field id="pe-role" label="Role" hint="Sets their dashboard, toolkit and onboarding checklist. Steps already done stay done.">
+          <select id="pe-role" className="input" value={f.role_key} onChange={(e) => setF({ ...f, role_key: e.target.value })}>
+            {!person.role_key && <option value="">Not set</option>}
+            {MEMBER_ROLE_KEYS.map((k) => (
+              <option key={k} value={k}>
+                {ROLES[k].title}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field id="pe-terms" label="Task-fee terms">
           <select id="pe-terms" className="input" value={f.fee_terms} onChange={(e) => setF({ ...f, fee_terms: e.target.value })}>

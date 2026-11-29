@@ -4,7 +4,10 @@ import { useState, type FormEvent } from "react";
 import { ApiError, api, setSession } from "../../api/client";
 import type { MaskedBanking, Person, TokenOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
+import { ProfilePhoto } from "../../components/ProfilePhoto";
 import { TrustedDevices } from "../../components/TrustedDevices";
+import { TwoFactorSetting } from "../../components/TwoFactor";
+import { roleInfo } from "../../lib/roles";
 import { Dialog, ErrorNote, PageHead, Skeleton } from "../../components/ui";
 import "../overview.css";
 import "../pages.css";
@@ -42,9 +45,11 @@ export function MemberSettings() {
           <section className="card">
             <div className="card-head">
               <h3 className="card-title">Profile</h3>
-              <span className="chip chip-brand">Team member</span>
+              <span className="chip chip-brand">{roleInfo(me?.role_key)?.title ?? "Team member"}</span>
             </div>
             <div className="form-card">
+              <ProfilePhoto onChanged={(t) => setDone(t)} />
+              <hr className="divider" />
               {profile.isError && <ErrorNote error={profile.error} onRetry={() => profile.refetch()} />}
               <div className="form-row">
                 <div className="field">
@@ -52,13 +57,24 @@ export function MemberSettings() {
                   {profile.data ? <input id="full-name" className="input" readOnly value={profile.data.full_name} /> : <Skeleton h={44} />}
                 </div>
                 <div className="field">
-                  <label htmlFor="email">Email address</label>
+                  <label htmlFor="role">Your role</label>
+                  <input id="role" className="input" readOnly value={roleInfo(me?.role_key)?.title ?? "Team member"} />
+                </div>
+              </div>
+              <div className="form-row">
+                <div className="field">
+                  <label htmlFor="sign-in">Sign-in email</label>
+                  <input id="sign-in" className="input" readOnly value={me?.email ?? ""} />
+                </div>
+                <div className="field">
+                  <label htmlFor="email">Contact email</label>
                   <input id="email" className="input" readOnly value={profile.data?.email ?? me?.email ?? ""} />
+                  <span className="field-hint">Offers and account emails go here.</span>
                 </div>
               </div>
               <hr className="divider" />
               <div className="setting">
-                <p className="field-hint">Need to update your name or email?</p>
+                <p className="field-hint">Need to update your name, email or role?</p>
                 <p className="setting-title" style={{ color: "var(--brand)" }}>
                   Contact your founder
                 </p>
@@ -118,14 +134,8 @@ export function MemberSettings() {
             <h3 className="detail-title" style={{ marginTop: 14 }}>
               Account security
             </h3>
-            <div className="setting" style={{ marginTop: 14 }}>
-              <div className="setting-head">
-                <span className="setting-title">Two-factor authentication</span>
-                <span className={`chip ${me?.totp_enabled ? "chip-success" : "chip-neutral"}`}>{me?.totp_enabled ? "Enabled" : "Off"}</span>
-              </div>
-              <p className="field-hint">
-                {me?.totp_enabled ? "Authenticator app" : "Sign-in codes aren’t required for team members yet."}
-              </p>
+            <div style={{ marginTop: 14 }}>
+              <TwoFactorSetting onChanged={(t) => setDone(t)} />
             </div>
             <hr className="divider" />
             <div className="setting">
@@ -166,7 +176,7 @@ function ReadField({ id, label, value }: { id: string; label: string; value: str
   );
 }
 
-function BankForm({ initial, onCancel, onSaved }: { initial: MaskedBanking | null; onCancel: () => void; onSaved: () => void }) {
+export function BankForm({ initial, onCancel, onSaved }: { initial: MaskedBanking | null; onCancel: () => void; onSaved: () => void }) {
   const qc = useQueryClient();
   const [f, setF] = useState({
     bank_name: initial?.bank_name ?? "",
@@ -179,7 +189,7 @@ function BankForm({ initial, onCancel, onSaved }: { initial: MaskedBanking | nul
   const save = useMutation({
     mutationFn: () => api<void>("/api/me/sensitive", { method: "PUT", body: JSON.stringify(f) }),
     onSuccess: () => {
-      for (const k of ["me-banking", "me-onboarding", "me-overview"]) qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["me-banking", "me-onboarding", "me-overview", "me"]) qc.invalidateQueries({ queryKey: [k] });
       onSaved();
     },
   });

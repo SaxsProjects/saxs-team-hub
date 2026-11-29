@@ -7,7 +7,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .models import ActionToken, AuditLog, Document, OnboardingItem, Person, User
+from .models import ActionToken, AuditLog, Document, OnboardingItem, Person, TaskOrder, User
+from .roles import checklist_for
 from .security import hash_token, new_token, sha256_bytes
 
 
@@ -60,30 +61,100 @@ def store_document(
     return doc
 
 
-# README §4.4. member_can_complete: the team member may tick it themselves.
-DEFAULT_ONBOARDING = [
-    ("agreement_signed", "Contractor agreement signed", False),
-    ("github_invited", "GitHub account invited to the SaxsProjects organisation (least-privilege access)", False),
-    ("two_factor", "Two-factor authentication confirmed", False),
-    ("channel_joined", "Team communication channel joined", True),
-    ("banking_captured", "Banking details captured (stored encrypted)", False),
-    ("standards_read", "Coding standards and security rules read", True),
-    ("first_task", "First task assigned", False),
-]
+# Onboarding: each person gets the checklist for their role (app/roles.py). Steps the member does in the
+# Team Hub (photo, two-factor, banking, GitHub username) tick themselves; a finished checklist is never reopened.
+TEAM_STAGES = ("accepted", "agreement_signed", "onboarded")
 
 
-def ensure_onboarding(db: Session, person: Person) -> None:
-    existing = {i.key for i in person.onboarding_items}
-    for position, (key, label, member_can) in enumerate(DEFAULT_ONBOARDING, start=1):
-        if key not in existing:
-            db.add(OnboardingItem(person_id=person.id, key=key, item=label, position=position, member_can_complete=member_can))
+def onboarding_progress(person: Person) -> tuple[int, int]:
+    """(steps done, steps in total) for a person's checklist."""
+    items = person.onboarding_items
+    return sum(1 for i in items if i.done), len(items)
 
 
-def complete_onboarding_item(db: Session, person: Person, key: str) -> None:
+def onboarding_complete(person: Person) -> bool:
+    done, total = onboarding_progress(person)
+    return total > 0 and done == total
+
+
+def _auto_done(db: Session, person: Person, key: str) -> bool:
+    """Is this self-ticking step already true in the data?"""
+    user = person.account
+    if key == "profile_photo":
+        return bool(user and user.avatar_updated_at)
+    if key == "two_factor":
+        return bool(user and user.totp_enabled)
+    if key == "banking_captured":
+        return bool(person.sensitive_enc)
+    if key == "github_username":
+        return bool(person.github_username)
+    if key == "first_task":
+        return db.scalar(select(TaskOrder.id).where(TaskOrder.person_id == person.id).limit(1)) is not None
+    return False
+
+
+def ensure_onboarding(db: Session, person: Person, *, remove_unneeded: bool = False) -> None:
+    """Give the person their role's checklist: add missing steps and put them in order.
+
+    remove_unneeded (after a role change): drop steps that are not done and no longer apply. Done steps stay as
+    a record. A checklist that is already complete is left alone, so finishing onboarding is final.
+    """
+    items = {i.key: i for i in person.onboarding_items}
+    if items and all(i.done for i in items.values()):
+        return
+    steps = checklist_for(person.role_key, person.sign_in_email)
+    wanted = [s.key for s in steps]
+    now = datetime.now(UTC)
+    for position, step in enumerate(steps, start=1):
+        item = items.get(step.key)
+        if item is None:
+            done = step.who == "auto" and _auto_done(db, person, step.key)
+            item = OnboardingItem(
+                key=step.key,
+                item=step.label,
+                position=position,
+                member_can_complete=step.who == "member",
+                done=done,
+                done_at=now if done else None,
+            )
+            person.onboarding_items.append(item)
+        else:
+            item.position = position
+            if not item.done:
+                item.item = step.label
+                item.member_can_complete = step.who == "member"
+    extra = len(steps)
+    for key, item in items.items():
+        if key in wanted:
+            continue
+        if remove_unneeded and not item.done:
+            person.onboarding_items.remove(item)
+        else:
+            extra += 1
+            item.position = extra
+    db.flush()
+
+
+def complete_onboarding_item(db: Session, person: Person, key: str, actor: str = "system") -> None:
+    """Tick a step (if the person has it) and move their pipeline stage to match the checklist."""
     for item in person.onboarding_items:
         if item.key == key and not item.done:
             item.done = True
             item.done_at = datetime.now(UTC)
+    sync_stage(db, person, actor)
+
+
+def sync_stage(db: Session, person: Person, actor: str = "system") -> None:
+    """The stage follows the checklist: every step done = onboarded; agreement done = agreement_signed."""
+    if person.status not in TEAM_STAGES or not person.onboarding_items:
+        return
+    if onboarding_complete(person):
+        stage = "onboarded"
+    elif any(i.key == "agreement_signed" and i.done for i in person.onboarding_items):
+        stage = "agreement_signed"
+    else:
+        stage = "accepted"
+    set_stage(db, person, stage, actor)
 
 
 # Manual pipeline moves the admin may make after an offer is accepted.

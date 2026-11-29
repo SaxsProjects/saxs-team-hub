@@ -1,10 +1,12 @@
 """Request and response shapes (validated by Pydantic)."""
 
+import re
 from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from .models import ALLOWED_RATES_BP, FEE_TERMS
+from .roles import MEMBER_ROLES
 
 
 class ORM(BaseModel):
@@ -52,6 +54,12 @@ class ChangePasswordIn(BaseModel):
 class TotpSetupOut(BaseModel):
     secret: str
     otpauth_uri: str
+    qr_svg: str | None = None  # the otpauth URI as a QR code (SVG data URI) to scan with an authenticator app
+
+
+class TotpDisableIn(BaseModel):
+    code: str
+    password: str
 
 
 class TotpCodeIn(BaseModel):
@@ -80,6 +88,13 @@ class MeOut(BaseModel):
     two_factor_required: bool
     full_name: str | None = None
     avatar_url: str | None = None
+    # Their team role (the founder is the "Founder & Lead Developer").
+    role_key: str | None = None
+    role_title: str | None = None
+    # Onboarding checklist progress; when complete, Onboarding disappears from their menu.
+    onboarding_done: int = 0
+    onboarding_total: int = 0
+    onboarding_complete: bool = True
 
 
 # ---- People -------------------------------------------------------------------
@@ -105,6 +120,14 @@ class PersonUpdate(BaseModel):
         default=None, description="Date of the written review the new rate applies from (default: today)"
     )
     fee_terms: str | None = Field(default=None, description="Task-fee terms: standard or deferred")
+    role_key: str | None = Field(default=None, description=f"Team role: one of {', '.join(MEMBER_ROLES)}")
+
+    @field_validator("role_key")
+    @classmethod
+    def _role(cls, v):
+        if v is not None and v not in MEMBER_ROLES:
+            raise ValueError(f"role_key must be one of {MEMBER_ROLES}")
+        return v
 
     @field_validator("fee_terms")
     @classmethod
@@ -134,6 +157,9 @@ class PersonOut(ORM):
     created_at: datetime
     has_sensitive_details: bool = False
     avatar_url: str | None = None
+    role_key: str | None = None
+    role_title: str | None = None
+    github_username: str | None = None
 
 
 class RatePeriodOut(ORM):
@@ -229,6 +255,24 @@ class OnboardingItemOut(ORM):
     member_can_complete: bool
     done: bool
     done_at: datetime | None
+    who: str = "founder"  # member | founder | auto (ticks itself when they do it in the Team Hub)
+    action: str = "none"  # what the checklist lets them do right there (see app/roles.py)
+
+
+GITHUB_USERNAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$")
+
+
+class GithubUsernameIn(BaseModel):
+    username: str = Field(max_length=60)
+
+    @field_validator("username")
+    @classmethod
+    def _username(cls, v: str) -> str:
+        """GitHub usernames: letters, digits and single hyphens, up to 39 characters, no "-" at either end."""
+        v = v.strip().removeprefix("@")
+        if not GITHUB_USERNAME.match(v):
+            raise ValueError("Enter your GitHub username: letters, numbers and single hyphens, up to 39 characters")
+        return v
 
 
 class OnboardingUpdate(BaseModel):

@@ -17,6 +17,7 @@ from ..emailer import OutgoingEmail, notify_admin, send_email
 from ..models import Offer, OfferResponse, Person, User
 from ..numbering import allocate_number
 from ..pdf import acceptance_record_pdf
+from ..roles import role_key_for_title
 from ..schemas import (
     AcceptIn,
     DeclineIn,
@@ -454,6 +455,8 @@ def accept_offer(token: str, body: AcceptIn, request: Request, background: Backg
     offer.status = "accepted"
     offer.responded_at = now
     set_stage(db, person, "accepted", "candidate")
+    # Their team role comes from the offer they accepted (the founder can change it on their profile).
+    person.role_key = role_key_for_title(offer.role) or person.role_key
     db.flush()
     db.refresh(person)
     ensure_onboarding(db, person)

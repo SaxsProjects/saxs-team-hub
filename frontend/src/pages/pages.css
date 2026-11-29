@@ -74,6 +74,7 @@
 /* Forms inside cards */
 .form-card { padding: 0 22px 22px; display: grid; gap: 16px; }
 .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.form-row > .field { align-content: start; }
 .form-actions { display: flex; justify-content: flex-end; gap: 12px; align-items: flex-end; }
 .form-actions .textarea { flex: 1; }
 .form-ok {
@@ -287,3 +288,15 @@
 .passkey-offer { padding: 16px; display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 16px; }
 .passkey-offer > div:nth-child(2) { flex: 1; min-width: 200px; }
 .passkey-offer-actions { display: flex; gap: 8px; align-self: center; }
+
+/* Onboarding: inline step actions and the finished state. */
+.check-row.selectable:hover { background: var(--canvas); }
+.check-row.selectable[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--brand); background: var(--brand-tint); }
+.step-body { display: grid; gap: 14px; }
+.step-body .detail-p { font-size: 13px; line-height: 20px; color: var(--ink); }
+.step-body .detail-actions { margin-top: 0; }
+.detail .photo-card { margin-top: 2px; }
+.form-ok svg, .success-text svg { vertical-align: -3px; margin-right: 4px; }
+.all-done { max-width: 560px; margin: 40px auto; padding: 36px 28px; display: grid; gap: 14px; justify-items: center; text-align: center; }
+.all-done svg { color: var(--success); }
+.all-done .detail-p { font-size: 14px; line-height: 22px; }

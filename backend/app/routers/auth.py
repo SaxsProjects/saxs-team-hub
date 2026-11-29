@@ -18,12 +18,12 @@ from ..deps import (
     rate_key_ip,
     refresh_limiter,
     require_admin,
-    require_admin_any,
     reset_requests,
     totp_failures,
 )
 from ..emailer import OutgoingEmail, send_email
 from ..models import ActionToken, User
+from ..roles import FOUNDER, role_title
 from ..schemas import (
     ChangePasswordIn,
     ForgotPasswordIn,
@@ -33,6 +33,7 @@ from ..schemas import (
     SetPasswordIn,
     TokenOut,
     TotpCodeIn,
+    TotpDisableIn,
     TotpSetupOut,
 )
 from ..security import (
@@ -46,7 +47,15 @@ from ..security import (
     verify_password,
     verify_totp,
 )
-from ..services import account_mail_to, audit, issue_action_token, link, revoke_sessions
+from ..services import (
+    account_mail_to,
+    audit,
+    complete_onboarding_item,
+    issue_action_token,
+    link,
+    onboarding_progress,
+    revoke_sessions,
+)
 from ..sessions import end_session, renew_session, start_session
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -281,6 +290,9 @@ def logout(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/me", response_model=MeOut)
 def me(user: User = Depends(current_user)):
+    person = user.person
+    role_key = FOUNDER if user.role == "admin" else (person.role_key if person else None)
+    done, total = onboarding_progress(person) if (person and user.role == "member") else (0, 0)
     return MeOut(
         id=user.id,
         email=user.email,
@@ -288,28 +300,69 @@ def me(user: User = Depends(current_user)):
         person_id=user.person_id,
         totp_enabled=user.totp_enabled,
         two_factor_required=user.role == "admin" and get_settings().admin_2fa_required,
-        full_name=user.person.full_name if user.person else None,
+        full_name=person.full_name if person else None,
         avatar_url=avatar_url(user),
+        role_key=role_key,
+        role_title=role_title(role_key),
+        onboarding_done=done,
+        onboarding_total=total,
+        onboarding_complete=total == 0 or done == total,
     )
 
 
+def _qr_svg(uri: str) -> str | None:
+    """The otpauth URI as a QR code (an SVG data URI the page shows as an image)."""
+    try:
+        import segno
+
+        return segno.make(uri, error="m").svg_data_uri(scale=5, border=2, dark="#101E35", light="#ffffff")
+    except Exception:  # noqa: BLE001 - the setup key still works without the picture
+        return None
+
+
 @router.post("/2fa/setup", response_model=TotpSetupOut)
-def totp_setup(user: User = Depends(require_admin_any), db: Session = Depends(get_db)):
-    """Start two-factor setup: scan the URI with an authenticator app, then call /2fa/enable."""
+def totp_setup(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Start two-factor setup (founder and team): scan the QR code or type the key, then call /2fa/enable."""
     if user.totp_enabled:
         raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor is already on")
     secret = new_totp_secret()
     user.totp_secret_enc = encrypt_text(secret)
     db.commit()
-    return TotpSetupOut(secret=secret, otpauth_uri=totp_uri(secret, user.email))
+    uri = totp_uri(secret, user.email)
+    return TotpSetupOut(secret=secret, otpauth_uri=uri, qr_svg=_qr_svg(uri))
 
 
 @router.post("/2fa/enable", status_code=204)
-def totp_enable(body: TotpCodeIn, user: User = Depends(require_admin_any), db: Session = Depends(get_db)):
-    if not verify_totp(decrypt_text(user.totp_secret_enc), body.code):
+def totp_enable(body: TotpCodeIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if user.totp_enabled:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor is already on")
+    if not verify_totp(decrypt_text(user.totp_secret_enc), body.code.strip()):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Wrong code. Check your phone's clock and try again.")
     user.totp_enabled = True
     audit(db, user.email, "auth.2fa_enabled", "user", user.id)
+    if user.role == "member" and user.person is not None:
+        complete_onboarding_item(db, user.person, "two_factor", user.email)
+    db.commit()
+
+
+@router.post("/2fa/disable", status_code=204)
+def totp_disable(body: TotpDisableIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Turn two-factor off: needs the password and a current code. The founder's stays on while it is required."""
+    if not user.totp_enabled:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor is already off")
+    settings = get_settings()
+    if user.role == "admin" and settings.admin_2fa_required:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Two-factor must stay on for the founder account")
+    window, limit = settings.login_lockout_minutes * 60, settings.totp_failures_per_account
+    if not totp_failures.try_reserve(user.email, limit, window):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many wrong codes. Try again later.")
+    password_ok = verify_password(user.password_hash, body.password)
+    if not (password_ok and verify_totp(decrypt_text(user.totp_secret_enc), body.code.strip())):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The password or code is wrong")
+    totp_failures.refund(user.email)
+    user.totp_enabled = False
+    user.totp_secret_enc = None
+    audit(db, user.email, "auth.2fa_disabled", "user", user.id)
     db.commit()
 
 

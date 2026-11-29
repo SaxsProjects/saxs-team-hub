@@ -87,8 +87,21 @@ def test_accept_records_proof_onboarding_and_account(client, admin, sent_offer):
     assert accept(client, token).status_code == 409
     assert client.post(f"/api/public/offers/{token}/decline", json={}).status_code == 409
 
+    # The Junior Developer checklist (no company mailbox step: they sign in with a personal address).
     items = client.get(f"/api/people/{person['id']}/onboarding", headers=admin).json()
-    assert len(items) == 7 and not any(i["done"] for i in items)
+    assert [i["key"] for i in items] == [
+        "agreement_signed",
+        "profile_photo",
+        "two_factor",
+        "banking_captured",
+        "channel_joined",
+        "github_username",
+        "github_invited",
+        "standards_read",
+        "first_task",
+    ]
+    assert not any(i["done"] for i in items)
+    assert client.get(f"/api/people/{person['id']}", headers=admin).json()["role_key"] == "junior_developer"
 
     welcome = next(m for m in emailer.outbox if m.to == "thandi@example.com" and "Welcome" in m.subject)
     assert welcome.attachments and welcome.attachments[0][1].startswith(b"%PDF")

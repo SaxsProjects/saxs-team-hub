@@ -4,6 +4,39 @@ All notable changes to the SaxsProjects Team Hub. Versions follow [Semantic Vers
 MAJOR for changes that break how people or data work, MINOR for new features, PATCH for fixes.
 Each release is tagged `vX.Y.Z` and published on GitHub Releases with its packages.
 
+## [2.4.0] - 2026-11-29
+
+### Added
+- Roles. Every team member has a role (Junior Developer; Operations & HR Administrator; Business Development &
+  Finance Analysis; Content & Communications), set from their accepted offer and changeable by the founder on their
+  profile. The founder is Founder & Lead Developer. The role shows in the menu, the sidebar, Settings and the overview.
+- A dashboard for each role: a "Your role" card with what the role looks after, and the role's own page in the menu
+  (Developer toolkit, HR toolkit, Sales playbook or Brand kit) with its rules, links, the brand kit, a weekly-report
+  template and a ready-to-paste email signature.
+- Onboarding checklists tailored to each role, where every step can be done on the page: upload a profile photo, turn
+  on two-factor (QR code), add banking details, share a GitHub username (developers), read the role's rules, set up
+  the SaxsProjects mailbox, and open documents and Task Orders. Steps done in the hub tick themselves. When the last
+  step is done the member sees a "fully set up" message and Onboarding disappears from their menu.
+- Everyone can turn on two-factor authentication in Settings with a QR code, and team members can turn it off with
+  their password and a code.
+- Profile photo in Settings for everyone: upload, change, remove and download it as a JPEG, with steps to use the same
+  photo in Zoho Mail (Zoho Mail has no way for other apps to change its photo).
+- The founder's member profile shows the role, the GitHub username, and who does each checklist step.
+
+### Fixed
+- "Team onboarding" on the founder's overview showed 0 of 2 even when people had finished their checklist, because it
+  only counted the manually set "onboarded" stage. It now counts from the checklists, lists each person's progress, and
+  the onboarding stage moves by itself as the checklist is completed (or reopened). Existing records are brought in
+  line by the database update; nothing is deleted.
+- The team member's "Coming up next" amount is now worked out by the API (unpaid, due after today) instead of being
+  estimated in the browser.
+- The onboarding checklist points members to their own next step; the contractor agreement and the first Task Order
+  are shown as the founder's steps instead of "your next step".
+- Checklist rows on the onboarding page no longer wrap side by side (a sign-in page style was leaking into them).
+- Signing out no longer shows "the server couldn't be reached" when the sign-out went through.
+- Opening a page now starts at the top instead of where the previous page was scrolled to.
+- The founder's photo placeholder now shows the same initials as the menu.
+
 ## [2.3.1] - 2026-11-28
 
 ### Changed

@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { Link } from "react-router";
 import { api, post } from "../api/client";
 import type { MemberOverview, MyProject, OnboardingItem, Payout, TaskOrder } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { AssistantPanel } from "../components/Assistant";
+import { RoleCard, RoleChip, ToolkitPanel } from "../components/RoleToolkit";
 import { ErrorNote, Skeleton, StatCard } from "../components/ui";
 import { firstName, greeting, longDate, percent, rands, shortDate } from "../lib/format";
 import "./overview.css";
@@ -26,7 +27,12 @@ export function MyWorkspace() {
   const qc = useQueryClient();
   const overview = useQuery({ queryKey: ["me-overview"], queryFn: () => api<MemberOverview>("/api/me/overview") });
   const tasks = useQuery({ queryKey: ["me-task-orders"], queryFn: () => api<TaskOrder[]>("/api/me/task-orders") });
-  const onboarding = useQuery({ queryKey: ["me-onboarding"], queryFn: () => api<OnboardingItem[]>("/api/me/onboarding") });
+  const onboardingOpen = me ? !me.onboarding_complete : false;
+  const onboarding = useQuery({
+    queryKey: ["me-onboarding"],
+    queryFn: () => api<OnboardingItem[]>("/api/me/onboarding"),
+    enabled: onboardingOpen,
+  });
   const payouts = useQuery({ queryKey: ["me-payouts"], queryFn: () => api<Payout[]>("/api/me/payouts") });
   const projects = useQuery({ queryKey: ["me-projects"], queryFn: () => api<MyProject[]>("/api/me/projects") });
 
@@ -38,10 +44,6 @@ export function MyWorkspace() {
     mutationFn: (id: number) => post<Payout>(`/api/me/payouts/${id}/request-payment`),
     onSuccess: refresh,
   });
-  const tick = useMutation({
-    mutationFn: (id: number) => api<OnboardingItem>(`/api/me/onboarding/${id}`, { method: "PATCH", body: JSON.stringify({ done: true }) }),
-    onSuccess: refresh,
-  });
 
   if (overview.isError) return <ErrorNote error={overview.error} onRetry={() => overview.refetch()} />;
   const o = overview.data;
@@ -49,13 +51,13 @@ export function MyWorkspace() {
   const name = firstName(me?.full_name) || "there";
 
   const items = [...(onboarding.data ?? [])].sort((a, b) => a.position - b.position);
-  const done = items.filter((i) => i.done).length;
-  const nextItem = items.find((i) => !i.done);
+  // The member's own next step (the agreement and first Task Order come from the founder).
+  const nextItem = onboardingOpen ? items.find((i) => !i.done && i.who !== "founder" && i.key !== "first_task") : undefined;
   const openTasks = (tasks.data ?? []).filter((t) => t.status in TASK_CHIP).slice(0, 3);
   const unpaid = (payouts.data ?? []).filter((p) => !p.paid_at).slice(0, 4);
   const projectName = new Map((projects.data ?? []).map((p) => [p.project_id, p.project]));
   const firstProject = projects.data?.[0];
-  const actionError = confirm.error ?? requestPay.error ?? tick.error;
+  const actionError = confirm.error ?? requestPay.error;
 
   return (
     <div className="page">
@@ -64,7 +66,9 @@ export function MyWorkspace() {
           <h2 className="page-greeting">
             {greeting()}, {name}.
           </h2>
-          <p className="page-date">{longDate(today)}</p>
+          <p className="page-date">
+            {longDate(today)} · <RoleChip roleKey={me?.role_key} />
+          </p>
         </div>
         <Link to="/settings" className="btn btn-secondary">
           View my profile
@@ -77,13 +81,26 @@ export function MyWorkspace() {
       <div className="grid-2-1">
         <section className="card focus-card">
           <div>
-            <span className="chip chip-strong">{nextItem ? "Onboarding" : "Today’s focus"}</span>
-            {o === undefined ? (
+            <span className="chip chip-strong">{onboardingOpen ? "Onboarding" : "Today’s focus"}</span>
+            {o === undefined || !me ? (
               <Skeleton w={260} h={28} />
-            ) : nextItem ? (
+            ) : onboardingOpen ? (
               <>
                 <p className="focus-title">Finish your onboarding</p>
-                <p className="focus-sub">{nextItem.item} to complete setup.</p>
+                <p className="focus-sub">
+                  {me.onboarding_done} of {me.onboarding_total} steps done{nextItem ? ` · Next: ${nextItem.item}` : ""}
+                </p>
+                <div
+                  className="progress-bar"
+                  role="progressbar"
+                  aria-label="Onboarding progress"
+                  aria-valuemin={0}
+                  aria-valuemax={me.onboarding_total}
+                  aria-valuenow={me.onboarding_done}
+                  style={{ marginTop: 12 }}
+                >
+                  <span style={{ width: `${me.onboarding_total ? (me.onboarding_done / me.onboarding_total) * 100 : 0}%` }} />
+                </div>
               </>
             ) : o.task_orders_to_confirm ? (
               <>
@@ -97,19 +114,28 @@ export function MyWorkspace() {
               </>
             )}
           </div>
+          {onboardingOpen ? (
+            <Link to="/my/onboarding" className="btn btn-primary btn-lg">
+              Continue onboarding
+            </Link>
+          ) : o?.task_orders_to_confirm ? (
+            <Link to="/my/task-orders" className="btn btn-primary btn-lg">
+              Open Task Orders
+            </Link>
+          ) : null}
         </section>
-        <section className="card momentum-card due-card">
-          <p className="stat-label caps">Payouts due</p>
-          <p className="momentum-value num">{o ? rands(o.due_now_cents) : <Skeleton w={140} h={36} />}</p>
-          <p className="momentum-sub">{o?.can_request_payment_count ? "Due now · ready to request" : "Due now"}</p>
-        </section>
+        <RoleCard roleKey={me?.role_key} />
       </div>
 
       <div className="stats-4">
-        <StatCard label="Total owed" value={o ? rands(o.owed_cents) : <Skeleton w={120} h={30} />} note="Due now + upcoming" />
+        <StatCard
+          label="Payouts due now"
+          value={o ? rands(o.due_now_cents) : <Skeleton w={120} h={30} />}
+          note={o?.can_request_payment_count ? "Ready to request" : o?.waiting_for_first_payment_cents ? `${rands(o.waiting_for_first_payment_cents)} after the first client payment` : "Nothing due"}
+        />
         <StatCard
           label="Coming up next"
-          value={o ? rands(Math.max(0, o.owed_cents - o.due_now_cents - o.waiting_for_first_payment_cents)) : <Skeleton w={120} h={30} />}
+          value={o ? rands(o.upcoming_cents) : <Skeleton w={120} h={30} />}
           note={o?.next_due_on ? `Due ${longDate(o.next_due_on).replace(/^\w+, /, "")}` : "Nothing scheduled"}
         />
         <StatCard label="Paid this year" value={o ? rands(o.paid_this_year_cents) : <Skeleton w={120} h={30} />} note="Year to date" />
@@ -160,37 +186,13 @@ export function MyWorkspace() {
           </ul>
         </section>
 
-        <section className="card">
-          <div className="card-head">
-            <h3 className="card-title">Onboarding</h3>
-            <span className="chip chip-success">
-              {done} of {items.length}
-            </span>
-          </div>
-          <hr className="divider" />
-          <ul className="checklist">
-            {items.map((i) => (
-              <li key={i.id} className={i.done ? "done" : i === nextItem ? "next" : ""}>
-                <span className="check-dot" aria-hidden="true">
-                  {i.done ? <Check size={12} strokeWidth={3} /> : i.position}
-                </span>
-                <span>{i.item}</span>
-                <span className="sr-only">{i.done ? "(done)" : "(to do)"}</span>
-              </li>
-            ))}
-          </ul>
-          {nextItem && (
-            <div className="card-foot">
-              {nextItem.member_can_complete ? (
-                <button className="btn btn-primary btn-block" onClick={() => tick.mutate(nextItem.id)} disabled={tick.isPending}>
-                  Mark “{nextItem.item}” done
-                </button>
-              ) : (
-                <p className="card-sub">The founder confirms the next step.</p>
-              )}
-            </div>
-          )}
-        </section>
+        {me?.role_key && me.role_key !== "founder_lead_developer" ? (
+          <ToolkitPanel roleKey={me.role_key} />
+        ) : (
+          <section className="card">
+            <p className="empty">Your role’s tools appear here once your founder confirms your role.</p>
+          </section>
+        )}
       </div>
 
       <div className="grid-2-1">

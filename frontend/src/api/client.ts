@@ -60,9 +60,22 @@ export function signOutPending(): boolean {
   return storage("session")?.getItem(SIGNED_OUT_KEY) === "1";
 }
 
+const pendingListeners = new Set<() => void>();
+/** Tells the sign-in page when a pending sign-out is confirmed, so it stops warning about it. */
+export function onSignOutPendingChange(listener: () => void): () => void {
+  pendingListeners.add(listener);
+  return () => pendingListeners.delete(listener);
+}
+function setSignOutPending(pending: boolean): void {
+  const s = storage("session");
+  if (pending) s?.setItem(SIGNED_OUT_KEY, "1");
+  else s?.removeItem(SIGNED_OUT_KEY);
+  pendingListeners.forEach((l) => l());
+}
+
 export function setSession(token: string, expiresInSeconds: number): void {
   session = { token, expiresAt: Date.now() + expiresInSeconds * 1000 };
-  storage("session")?.removeItem(SIGNED_OUT_KEY); // a new sign-in replaces any pending sign-out
+  setSignOutPending(false); // a new sign-in replaces any pending sign-out
   scheduleRenewal();
   notify();
 }
@@ -123,7 +136,7 @@ export function renew(): Promise<boolean> {
 /** Sign out this browser: end the server session (removes the cookie) and forget the pass. */
 export async function signOutHere(): Promise<boolean> {
   // Remember the sign-out until the server confirms it, so a reload cannot resume the session.
-  storage("session")?.setItem(SIGNED_OUT_KEY, "1");
+  setSignOutPending(true);
   clearSession();
   try {
     const res = await fetch(`${API_URL}/api/auth/logout`, {
@@ -131,7 +144,7 @@ export async function signOutHere(): Promise<boolean> {
       credentials: "include",
       referrerPolicy: "no-referrer",
     });
-    if (res.ok) storage("session")?.removeItem(SIGNED_OUT_KEY);
+    if (res.ok) setSignOutPending(false);
     return res.ok;
   } catch {
     return false; // retried on the next page load

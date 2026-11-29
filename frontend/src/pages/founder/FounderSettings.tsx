@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { api, post } from "../../api/client";
+import { api } from "../../api/client";
 import type { AuditEntry, CompanyDetails, FinanceReadiness, NotificationPrefs } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
+import { ProfilePhoto } from "../../components/ProfilePhoto";
 import { TrustedDevices } from "../../components/TrustedDevices";
+import { TwoFactorDialog } from "../../components/TwoFactor";
 import { Dialog, Done, Field, FormError, PageHead, Skeleton } from "../../components/ui";
 import { describeAudit } from "../../lib/activity";
 import { clock, shortDate } from "../../lib/format";
@@ -89,6 +91,11 @@ export function FounderSettings() {
             <h3 className="card-title">Your profile</h3>
           </div>
           <div className="form-card">
+            <ProfilePhoto onChanged={(t) => setDone(t)} />
+            <hr className="divider" />
+            <Field id="s-role" label="Your role">
+              <input id="s-role" className="input" readOnly value={me?.role_title ?? "Founder & Lead Developer"} />
+            </Field>
             <Field id="s-name" label="Full name">
               <input id="s-name" className="input" readOnly value={me?.full_name ?? "Phathutshedzo Mamagau"} />
             </Field>
@@ -363,62 +370,3 @@ function SettingRow({ title, sub, subClass, children }: { title: string; sub: st
   );
 }
 
-function TwoFactorDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const qc = useQueryClient();
-  const [code, setCode] = useState("");
-  const [error, setError] = useState<unknown>(null);
-  const setup = useQuery({
-    queryKey: ["2fa-setup"],
-    queryFn: () => post<{ secret: string; otpauth_uri: string }>("/api/auth/2fa/setup"),
-    staleTime: Infinity,
-    gcTime: 0,
-    retry: false,
-  });
-  const enable = useMutation({
-    mutationFn: () => post("/api/auth/2fa/enable", { code: code.trim() }),
-    onSuccess: () => (qc.invalidateQueries({ queryKey: ["me"] }), onDone()),
-    onError: setError,
-  });
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!/^\d{6}$/.test(code.trim())) return setError("Enter the 6-digit code from your authenticator app.");
-    setError(null);
-    enable.mutate();
-  }
-
-  return (
-    <Dialog title="Turn on two-factor" onClose={onClose}>
-      <form onSubmit={submit} noValidate style={{ display: "grid", gap: 14 }}>
-        <p className="detail-p">In your authenticator app, add an account using this setup key, then enter the 6-digit code it shows.</p>
-        {setup.isPending && <Skeleton h={44} />}
-        <FormError error={setup.error} />
-        {setup.data && (
-          <Field id="tf-key" label="Setup key">
-            <input id="tf-key" className="input num" readOnly value={setup.data.secret.replace(/(.{4})/g, "$1 ").trim()} onFocus={(e) => e.target.select()} />
-          </Field>
-        )}
-        <Field id="tf-code" label="6-digit code">
-          <input
-            id="tf-code"
-            className="input num"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-          />
-        </Field>
-        <FormError error={error} />
-        <div className="form-actions">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="btn btn-primary" disabled={enable.isPending || !setup.data}>
-            Turn on
-          </button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
