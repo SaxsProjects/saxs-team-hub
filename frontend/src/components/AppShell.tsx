@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, ChevronRight, CircleHelp, LogOut, Menu, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
-import { api, post } from "../api/client";
+import { ApiError, api, post } from "../api/client";
 import type { Dashboard, NotificationList } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { clock, firstName, shortDate } from "../lib/format";
@@ -172,6 +172,8 @@ function UserMenu() {
   );
 }
 
+const isSignedOut = (error: unknown) => error instanceof ApiError && error.status === 401;
+
 /** The bell: the user's own notifications from the server, with the number still unread. */
 function Notifications({ isAdmin }: { isAdmin: boolean }) {
   const { open, setOpen, ref } = usePopover();
@@ -180,8 +182,10 @@ function Notifications({ isAdmin }: { isAdmin: boolean }) {
   const list = useQuery({
     queryKey: ["bell"],
     queryFn: () => api<NotificationList>("/api/notifications?limit=20"),
-    refetchInterval: 30_000,
-    refetchOnWindowFocus: true,
+    // Once the sign-in has ended (401), stop asking every 30 seconds; the next sign-in starts it again.
+    refetchInterval: (query) => (isSignedOut(query.state.error) ? false : 30_000),
+    refetchOnWindowFocus: (query) => !isSignedOut(query.state.error),
+    retry: (count, error) => !isSignedOut(error) && count < 2,
   });
   const unread = list.data?.unread ?? 0;
   const items = Array.isArray(list.data?.items) ? list.data.items : [];

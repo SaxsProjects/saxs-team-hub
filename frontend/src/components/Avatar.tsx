@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { apiBlob } from "../api/client";
 import { initials } from "../lib/format";
+import logoMark from "../assets/logo-mark.png";
 
 /** Profile pictures are private (signed-in only), so they are fetched with the token and shown from memory.
  *  Anyone without a picture shows the SaxsProjects logo until they upload one. */
@@ -21,7 +22,7 @@ export function Avatar({ url, name, size = 36 }: { url: string | null | undefine
   if (!logoFailed)
     return (
       <span className="avatar avatar-logo" style={style} aria-hidden="true" title={name ?? undefined}>
-        <img src="/icons/logo-mark.png" alt="" onError={() => setLogoFailed(true)} />
+        <img src={logoMark} alt="" onError={() => setLogoFailed(true)} />
       </span>
     );
   return (
