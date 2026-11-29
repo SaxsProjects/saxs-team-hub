@@ -1,5 +1,9 @@
 import {
   Award,
+  Briefcase,
+  ClipboardList,
+  Code,
+  Palette,
   FileBarChart,
   FileClock,
   FileSignature,
@@ -15,6 +19,8 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import type { Me, RoleKey } from "../api/types";
+import { roleInfo } from "../lib/roles";
 
 export interface NavItem {
   to: string;
@@ -48,5 +54,21 @@ export const MEMBER_NAV: NavItem[] = [
   { to: "/my/documents", label: "My documents", title: "My documents", icon: FileText },
   { to: "/my/onboarding", label: "Onboarding", title: "Onboarding", icon: ListChecks },
 ];
+
+const TOOL_ICONS: Partial<Record<RoleKey, LucideIcon>> = {
+  junior_developer: Code,
+  operations_hr: ClipboardList,
+  business_development_finance: Briefcase,
+  content_communications: Palette,
+};
+
+/** A team member's menu: their role's tool, and Onboarding only until their checklist is finished. */
+export function memberNav(me: Me | null | undefined): NavItem[] {
+  const items = MEMBER_NAV.filter((i) => i.to !== "/my/onboarding" || (me != null && !me.onboarding_complete));
+  const tool = roleInfo(me?.role_key)?.tool;
+  const icon = me?.role_key ? TOOL_ICONS[me.role_key] : undefined;
+  if (tool && icon) items.splice(1, 0, { to: "/my/toolkit", label: tool.label, title: tool.title, icon });
+  return items;
+}
 
 export const SETTINGS_ITEM: NavItem = { to: "/settings", label: "Settings", title: "Settings", icon: Settings2 };

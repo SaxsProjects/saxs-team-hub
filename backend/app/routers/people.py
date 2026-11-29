@@ -28,11 +28,13 @@ from ..services import (
     account_mail_to,
     audit,
     complete_onboarding_item,
+    ensure_onboarding,
     issue_action_token,
     link,
     revoke_sessions,
     set_stage,
     store_document,
+    sync_stage,
     today_local,
 )
 from ..terms import rate_at
@@ -124,7 +126,7 @@ def update_person(person_id: int, body: PersonUpdate, db: Session = Depends(get_
     new_rate = changes.pop("rate_bp", None)
     note = changes.pop("rate_review_note", None)
     effective_from = changes.pop("rate_effective_from", None) or today_local()
-    before = {"rate_bp": current_rate(person), "fee_terms": person.fee_terms}
+    before = {"rate_bp": current_rate(person), "fee_terms": person.fee_terms, "role_key": person.role_key}
     if new_rate is not None:
         rate_then = rate_at(db, person.id, effective_from)
         if new_rate == rate_then:
@@ -158,10 +160,17 @@ def update_person(person_id: int, body: PersonUpdate, db: Session = Depends(get_
     sign_in_changed = "login_email" in changes
     if sign_in_changed:
         person.login_email = check_login_email(db, person, changes.pop("login_email"))
+    if "role_key" in changes and changes["role_key"] is None:
+        changes.pop("role_key")  # a role can be changed, not removed
+    role_changed = "role_key" in changes and changes["role_key"] != person.role_key
     for key, value in changes.items():
         setattr(person, key, value.lower() if key == "email" and value else value)
     if sign_in_changed:
         sync_account_email(db, person, admin)
+    if (role_changed or sign_in_changed) and person.onboarding_items:
+        # Their checklist follows the new role (steps already done stay as a record).
+        ensure_onboarding(db, person, remove_unneeded=True)
+        sync_stage(db, person, admin.email)
     audit(
         db,
         admin.email,
@@ -169,7 +178,12 @@ def update_person(person_id: int, body: PersonUpdate, db: Session = Depends(get_
         "person",
         person.id,
         before,
-        {"fields": sorted(body.model_dump(exclude_unset=True)), "rate_bp": current_rate(person), "fee_terms": person.fee_terms},
+        {
+            "fields": sorted(body.model_dump(exclude_unset=True)),
+            "rate_bp": current_rate(person),
+            "fee_terms": person.fee_terms,
+            "role_key": person.role_key,
+        },
     )
     db.commit()
     return person_out(person)
@@ -230,7 +244,14 @@ def move_stage(person_id: int, body: StageIn, db: Session = Depends(get_db), adm
         )
     set_stage(db, person, body.stage, admin.email)
     if body.stage == "agreement_signed":
-        complete_onboarding_item(db, person, "agreement_signed")
+        complete_onboarding_item(db, person, "agreement_signed", admin.email)
+    elif body.stage == "onboarded":
+        # "Mark as onboarded" confirms every step still open, so the checklist and the stage agree.
+        for item in person.onboarding_items:
+            if not item.done:
+                item.done = True
+                item.done_at = datetime.now(UTC)
+                audit(db, admin.email, "onboarding.update", "onboarding_item", item.id, after={"key": item.key, "done": True})
     db.commit()
     return person_out(person)
 
@@ -249,7 +270,7 @@ def mask(details: dict) -> dict:
 
 def save_sensitive(db: Session, person: Person, body: SensitiveIn, actor: str) -> None:
     person.sensitive_enc = encrypt_json(body.model_dump())
-    complete_onboarding_item(db, person, "banking_captured")
+    complete_onboarding_item(db, person, "banking_captured", actor)
     audit(db, actor, "person.sensitive_update", "person", person.id, after={"fields": sorted(body.model_dump())})
 
 
@@ -288,6 +309,7 @@ def update_onboarding(item_id: int, body: OnboardingUpdate, db: Session = Depend
     item.done = body.done
     item.done_at = datetime.now(UTC) if body.done else None
     audit(db, admin.email, "onboarding.update", "onboarding_item", item.id, after={"key": item.key, "done": body.done})
+    sync_stage(db, item.person, admin.email)
     db.commit()
     return item
 
@@ -324,7 +346,7 @@ async def upload_document(
     )
     audit(db, admin.email, "document.upload", "document", doc.id, after={"kind": kind, "sha256": doc.sha256})
     if kind == "agreement":
-        complete_onboarding_item(db, person, "agreement_signed")
+        complete_onboarding_item(db, person, "agreement_signed", admin.email)
     db.commit()
     return doc
 

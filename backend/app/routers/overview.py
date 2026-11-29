@@ -12,12 +12,23 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
+from ..avatars import avatar_url
 from ..db import get_db
 from ..deps import require_admin, require_member
-from ..models import ClientPayment, Invoice, OnboardingItem, Payout, Person, Quotation, Receipt, TaskOrder, User
-from ..services import audit, local_tz, today_local
+from ..models import (
+    ClientPayment,
+    Invoice,
+    OnboardingItem,
+    Payout,
+    Person,
+    Quotation,
+    Receipt,
+    TaskOrder,
+    User,
+)
+from ..services import TEAM_STAGES, audit, local_tz, onboarding_progress, today_local
 from ..vat import vat_position
 from .me import REQUEST_AGAIN_AFTER
 from .people import current_rate
@@ -58,6 +69,27 @@ class VatOut(BaseModel):
     message: str
 
 
+class TeamMemberProgress(BaseModel):
+    person_id: int
+    full_name: str
+    role_key: str | None
+    role_title: str | None
+    status: str
+    avatar_url: str | None
+    done: int
+    total: int
+    complete: bool
+    next_step: str | None  # the first step still open
+
+
+class TeamOnboardingOut(BaseModel):
+    """People who accepted an offer, and how far each is with their checklist (no contact or banking details)."""
+
+    team: int
+    fully_onboarded: int
+    members: list[TeamMemberProgress]
+
+
 class DashboardOut(BaseModel):
     today: date
     payouts: PayoutSummary
@@ -68,6 +100,7 @@ class DashboardOut(BaseModel):
     people_by_status: dict[str, int]
     received_this_year_cents: int
     vat: VatOut
+    team_onboarding: TeamOnboardingOut
 
 
 class MemberOverviewOut(BaseModel):
@@ -80,6 +113,7 @@ class MemberOverviewOut(BaseModel):
     next_due_on: date | None
     waiting_for_first_payment_cents: int
     paid_this_year_cents: int
+    upcoming_cents: int  # unpaid, with a due date after today
     task_orders_to_confirm: int
     task_orders_in_progress: int
     task_orders_awaiting_review: int
@@ -103,11 +137,47 @@ def _by_status(db: Session, column) -> dict[str, int]:
     return {status: n for status, n in db.execute(select(column, func.count()).group_by(column)).all()}
 
 
+def team_onboarding(db: Session) -> TeamOnboardingOut:
+    people = db.scalars(
+        select(Person)
+        .where(Person.status.in_(TEAM_STAGES))
+        .options(selectinload(Person.onboarding_items), selectinload(Person.account))
+        .order_by(Person.full_name)
+    ).all()
+    members = []
+    for p in people:
+        done, total = onboarding_progress(p)
+        next_open = next((i for i in p.onboarding_items if not i.done), None)
+        members.append(
+            TeamMemberProgress(
+                person_id=p.id,
+                full_name=p.full_name,
+                role_key=p.role_key,
+                role_title=p.role_title,
+                status=p.status,
+                avatar_url=avatar_url(p.account),
+                done=done,
+                total=total,
+                complete=total > 0 and done == total,
+                next_step=next_open.item if next_open else None,
+            )
+        )
+    # Unfinished first, least done first, so the people who need help are at the top.
+    members.sort(key=lambda m: (m.complete, m.done / m.total if m.total else 0, m.full_name))
+    return TeamOnboardingOut(team=len(members), fully_onboarded=sum(m.complete for m in members), members=members)
+
+
+def _received_this_year(db: Session, today: date) -> int:
+    year_start = date(today.year, 1, 1)
+    return _sum(db, Receipt.amount_cents, Receipt.received_on >= year_start) + _sum(
+        db, ClientPayment.amount_cents, ClientPayment.received_at >= year_start
+    )
+
+
 @router.get("/dashboard", response_model=DashboardOut)
 def dashboard(db: Session = Depends(get_db), _: User = Depends(require_admin)):
     today = today_local()
     unpaid = Payout.paid_at.is_(None)
-    year_start = date(today.year, 1, 1)
     open_inv = Invoice.status.in_(OPEN_INVOICE)
     balance = Invoice.total_cents - Invoice.paid_cents - Invoice.credited_cents
     overdue_inv = (open_inv, Invoice.due_date < today)
@@ -136,9 +206,9 @@ def dashboard(db: Session = Depends(get_db), _: User = Depends(require_admin)):
         task_orders_by_status=_by_status(db, TaskOrder.status),
         task_reviews_overdue=_count(db, TaskOrder, TaskOrder.status == "submitted", TaskOrder.review_due_on < today),
         people_by_status=_by_status(db, Person.status),
-        received_this_year_cents=_sum(db, Receipt.amount_cents, Receipt.received_on >= year_start)
-        + _sum(db, ClientPayment.amount_cents, ClientPayment.received_at >= year_start),
+        received_this_year_cents=_received_this_year(db, today),
         vat=VatOut(**asdict(vat_position(db, today))),
+        team_onboarding=team_onboarding(db),
     )
 
 
@@ -166,6 +236,7 @@ def my_overview(db: Session = Depends(get_db), user: User = Depends(require_memb
         next_due_on=db.scalar(select(func.min(Payout.due_at)).where(*unpaid, Payout.due_at > today)),
         waiting_for_first_payment_cents=_sum(db, Payout.amount_cents, *unpaid, Payout.due_at.is_(None)),
         paid_this_year_cents=_sum(db, Payout.amount_cents, mine, Payout.paid_at >= _year_start_utc(today)),
+        upcoming_cents=_sum(db, Payout.amount_cents, *unpaid, Payout.due_at > today),
         task_orders_to_confirm=_count(db, TaskOrder, orders, TaskOrder.status == "proposed"),
         task_orders_in_progress=_count(db, TaskOrder, orders, TaskOrder.status == "confirmed"),
         task_orders_awaiting_review=_count(db, TaskOrder, orders, TaskOrder.status == "submitted"),

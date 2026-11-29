@@ -9,7 +9,21 @@ export interface Me {
   two_factor_required: boolean;
   full_name: string | null;
   avatar_url: string | null;
+  /** Their team role; the founder is "founder_lead_developer". */
+  role_key: RoleKey | null;
+  role_title: string | null;
+  onboarding_done: number;
+  onboarding_total: number;
+  /** When true, Onboarding is hidden from their menu and dashboard. */
+  onboarding_complete: boolean;
 }
+
+export type RoleKey =
+  | "founder_lead_developer"
+  | "junior_developer"
+  | "operations_hr"
+  | "business_development_finance"
+  | "content_communications";
 
 export interface TokenOut {
   access_token: string;
@@ -59,6 +73,27 @@ export interface Dashboard {
   people_by_status: Record<string, number>;
   received_this_year_cents: number;
   vat: VatPosition;
+  team_onboarding: TeamOnboarding;
+}
+
+export interface TeamMemberProgress {
+  person_id: number;
+  full_name: string;
+  role_key: RoleKey | null;
+  role_title: string | null;
+  status: string;
+  avatar_url: string | null;
+  done: number;
+  total: number;
+  complete: boolean;
+  next_step: string | null;
+}
+
+/** People who accepted an offer and their checklist progress, counted from the database. */
+export interface TeamOnboarding {
+  team: number;
+  fully_onboarded: number;
+  members: TeamMemberProgress[];
 }
 
 export type VatStatus = "registered" | "below" | "voluntary_possible" | "approaching" | "must_register";
@@ -85,6 +120,8 @@ export interface MemberOverview {
   next_due_on: string | null;
   waiting_for_first_payment_cents: number;
   paid_this_year_cents: number;
+  /** Unpaid, with a due date after today. */
+  upcoming_cents: number;
   task_orders_to_confirm: number;
   task_orders_in_progress: number;
   task_orders_awaiting_review: number;
@@ -154,7 +191,24 @@ export interface OnboardingItem {
   member_can_complete: boolean;
   done: boolean;
   done_at: string | null;
+  /** member: they tick it · founder: the founder confirms · auto: ticks itself when they do it in the hub. */
+  who: "member" | "founder" | "auto";
+  /** What the checklist lets them do right there. */
+  action: OnboardingAction;
 }
+
+export type OnboardingAction =
+  | "photo"
+  | "two_factor"
+  | "banking"
+  | "github_username"
+  | "read"
+  | "brand_kit"
+  | "mailbox"
+  | "tick"
+  | "documents"
+  | "task_orders"
+  | "none";
 
 export interface MyProject {
   project_id: number;
@@ -180,6 +234,9 @@ export interface Person {
   created_at: string;
   has_sensitive_details: boolean;
   avatar_url: string | null;
+  role_key: RoleKey | null;
+  role_title: string | null;
+  github_username: string | null;
 }
 
 export interface RatePeriod {

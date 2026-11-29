@@ -110,7 +110,7 @@ def test_rate_change_needs_written_review(client, admin, team):
 def test_admin_two_factor(client, admin, monkeypatch):
     monkeypatch.setattr(get_settings(), "require_admin_2fa", True)
     assert client.get("/api/people", headers=admin).status_code == 403  # must enable 2FA first
-    secret = client.post("/api/auth/2fa/setup", headers=admin).json()["secret"]
+    secret = client.post("/api/auth/2fa/setup", headers=admin, json={"password": ADMIN_PASSWORD}).json()["secret"]
     assert client.post("/api/auth/2fa/enable", headers=admin, json={"code": "000000"}).status_code == 400
     assert client.post("/api/auth/2fa/enable", headers=admin, json={"code": pyotp.TOTP(secret).now()}).status_code == 204
 

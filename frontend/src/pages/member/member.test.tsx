@@ -2,10 +2,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { MyPayouts } from "./MyPayouts";
 import { MyTaskOrders } from "./MyTaskOrders";
 import { Onboarding } from "./Onboarding";
+import { TwoFactorDialog } from "../../components/TwoFactor";
+
+const auth = vi.hoisted(() => ({
+  me: {
+    email: "lerato@saxsprojects.co.za", full_name: "Lerato Dube", role: "member", totp_enabled: false, two_factor_required: false,
+    role_key: "junior_developer", role_title: "Junior Developer", onboarding_done: 0, onboarding_total: 3, onboarding_complete: false,
+  } as Record<string, unknown>,
+}));
+vi.mock("../../auth/AuthContext", () => ({ useAuth: () => ({ me: auth.me, signOut: vi.fn() }) }));
 
 type Call = { url: string; method: string; body: unknown };
 
@@ -22,7 +31,8 @@ function renderPage(page: ReactNode, routes: Record<string, unknown>, path = "/"
       const method = init.method ?? "GET";
       const p = new URL(url).pathname;
       calls.push({ url: p, method, body: init.body ? JSON.parse(String(init.body)) : undefined });
-      const hit = routes[`${method} ${p}`] ?? (method === "GET" ? routes[p] : undefined);
+      let hit = routes[`${method} ${p}`] ?? (method === "GET" ? routes[p] : undefined);
+      if (typeof hit === "function") hit = hit();
       return hit === undefined ? json(404, { detail: "Not found" }) : json(200, hit);
     }),
   );
@@ -121,21 +131,96 @@ describe("My payouts", () => {
 });
 
 describe("Onboarding", () => {
-  it("lets the member tick only the steps they may complete", async () => {
+  const step = (id: number, key: string, item: string, who: string, action: string, done = false) => ({
+    id, key, item, position: id, who, action, member_can_complete: who !== "founder", done, done_at: done ? "2026-11-26T10:00:00Z" : null,
+  });
+
+  it("shows the checklist for the member's role and lets them do each step on the page", async () => {
     const user = userEvent.setup();
     const items = [
-      { id: 1, key: "agreement_signed", item: "Contractor agreement signed", position: 1, member_can_complete: false, done: false, done_at: null },
-      { id: 6, key: "standards_read", item: "Coding standards and security rules read", position: 6, member_can_complete: true, done: false, done_at: null },
+      step(1, "agreement_signed", "Contractor agreement signed", "founder", "documents"),
+      step(2, "two_factor", "Turn on two-factor authentication", "auto", "two_factor"),
+      step(3, "standards_read", "Read the coding and security standards", "member", "read"),
     ];
     const calls = renderPage(<Onboarding />, {
       "/api/me/onboarding": items,
-      "PATCH /api/me/onboarding/6": { ...items[1], done: true, done_at: "2026-11-26T10:00:00Z" },
+      "PATCH /api/me/onboarding/3": { ...items[2], done: true, done_at: "2026-11-26T10:00:00Z" },
     });
-    expect(await screen.findByText("0 of 2 complete")).toBeInTheDocument();
-    expect(screen.getByText("The founder confirms this step once it’s done.")).toBeInTheDocument(); // agreement is founder-confirmed
+    expect(await screen.findByText("0 of 3 complete")).toBeInTheDocument();
+    expect(screen.getByText("Junior Developer")).toBeInTheDocument(); // they always see their role
+    // Their own next step opens first (the agreement is the founder's): two-factor, turned on right here.
+    expect(screen.getByText("Two-factor authentication is your next step.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Turn on two-factor" })).toBeInTheDocument();
+
+    // The founder files the agreement; the member is pointed to their documents.
+    await user.click(screen.getByText("Contractor agreement"));
+    expect(screen.getByRole("link", { name: "Open my documents" })).toBeInTheDocument();
+    expect(screen.getAllByText("Founder").length).toBeGreaterThan(0);
+
+    // The reading is the junior developer's, and is confirmed on the page.
     await user.click(screen.getByText("Team standards"));
-    await user.click(screen.getByRole("button", { name: "Mark as read" }));
-    await screen.findByText("“Team standards” marked as done.");
-    expect(calls.find((c) => c.method === "PATCH")).toMatchObject({ url: "/api/me/onboarding/6", body: { done: true } });
+    expect(screen.getByText("Coding and security standards")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "I’ve read and understood this" }));
+    await screen.findByText("“Team standards” is done.");
+    expect(calls.find((c) => c.method === "PATCH")).toMatchObject({ url: "/api/me/onboarding/3", body: { done: true } });
+  });
+
+  it("shows a finished state when the last step is done, then onboarding is gone", async () => {
+    const user = userEvent.setup();
+    let items = [
+      step(1, "agreement_signed", "Contractor agreement signed", "founder", "documents", true),
+      step(2, "channel_joined", "Join the team channel and say hello", "member", "tick"),
+    ];
+    renderPage(<Onboarding />, {
+      "/api/me/onboarding": () => items,
+      "PATCH /api/me/onboarding/2": () => {
+        items = items.map((i) => ({ ...i, done: true }));
+        return items[1];
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "I’ve joined" }));
+    expect(await screen.findByText("You’re fully set up")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to my overview" })).toHaveAttribute("href", "/");
+  });
+
+  it("sends a member whose checklist is finished straight to their overview", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(200, [step(1, "agreement_signed", "Contractor agreement signed", "founder", "documents", true)])),
+    );
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/my/onboarding"]}>
+          <Routes>
+            <Route path="/" element={<p>Overview</p>} />
+            <Route path="/my/onboarding" element={<Onboarding />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Overview")).toBeInTheDocument();
+  });
+});
+
+describe("Turn on two-factor", () => {
+  it("asks for the password before showing the QR code", async () => {
+    const user = userEvent.setup();
+    const done = vi.fn();
+    const calls = renderPage(<TwoFactorDialog onClose={vi.fn()} onDone={done} />, {
+      "POST /api/auth/2fa/setup": { secret: "JBSWY3DPEHPK3PXP", otpauth_uri: "otpauth://totp/x", qr_svg: "data:image/svg+xml;base64,PHN2Zy8+" },
+      "POST /api/auth/2fa/enable": {},
+    });
+    expect(screen.queryByLabelText("6-digit code")).not.toBeInTheDocument(); // no QR code before the password
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText("Enter your password.")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Your password"), "my-password");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.type(await screen.findByLabelText("6-digit code"), "123456");
+    await user.click(screen.getByRole("button", { name: "Turn on" }));
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(calls.find((c) => c.url === "/api/auth/2fa/setup")?.body).toEqual({ password: "my-password" });
+    expect(calls.find((c) => c.url === "/api/auth/2fa/enable")?.body).toEqual({ code: "123456" });
   });
 });

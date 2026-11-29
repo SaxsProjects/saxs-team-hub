@@ -37,6 +37,8 @@ function renderApp(handler: Handler) {
 const ADMIN = {
   id: 1, email: "admin@saxsprojects.co.za", role: "admin", person_id: null, totp_enabled: true,
   two_factor_required: true, full_name: null, avatar_url: null,
+  role_key: "founder_lead_developer", role_title: "Founder & Lead Developer",
+  onboarding_done: 0, onboarding_total: 0, onboarding_complete: true,
 };
 
 const DASHBOARD = {
@@ -49,8 +51,16 @@ const DASHBOARD = {
   quotations_awaiting_answer: 0,
   task_orders_by_status: { submitted: 2 },
   task_reviews_overdue: 0,
-  people_by_status: { onboarded: 4, accepted: 2 },
+  people_by_status: { onboarded: 3, agreement_signed: 1, accepted: 2 },
   received_this_year_cents: 8_400_000,
+  // Counted from each person's checklist: 4 finished (one still marked "agreement signed"), 2 still settling in.
+  team_onboarding: {
+    team: 6,
+    fully_onboarded: 4,
+    members: [
+      { person_id: 7, full_name: "Lerato Dube", role_title: "Junior Developer", avatar_url: null, done: 3, total: 10, complete: false, next_step: "Turn on two-factor authentication" },
+    ],
+  },
 };
 
 afterEach(() => {
@@ -90,7 +100,9 @@ describe("sign in", () => {
     // The overview shows the real figures from the API in the design's format.
     expect(await screen.findByText("R84 000.00")).toBeInTheDocument();
     expect(screen.getByText("R6 000.00 overdue")).toBeInTheDocument();
-    expect(screen.getByText("4 of 6")).toBeInTheDocument();
+    expect(screen.getByText("4 of 6")).toBeInTheDocument(); // from team_onboarding, not the stage counts
+    expect(screen.getByText("Lerato Dube")).toBeInTheDocument();
+    expect(screen.getByText("3 of 10")).toBeInTheDocument();
     expect(screen.getByLabelText("2 to review")).toBeInTheDocument();
     // Every request went to the API host only; the token was sent as a bearer header after sign-in.
     expect(calls.every((c) => c.url.startsWith(API_URL))).toBe(true);
@@ -126,7 +138,10 @@ afterEach(() => {
 
 describe("trusted device", () => {
   const DEVICE = { email: "thandi@example.com", full_name: "Thandi Mokoena", device_name: "Team Hub Android app", passkey: false };
-  const MEMBER = { ...ADMIN, id: 2, email: "thandi@example.com", role: "member", person_id: 1, totp_enabled: false, two_factor_required: false, full_name: "Thandi Mokoena" };
+  const MEMBER = {
+    ...ADMIN, id: 2, email: "thandi@example.com", role: "member", person_id: 1, totp_enabled: false, two_factor_required: false,
+    full_name: "Thandi Mokoena", role_key: "junior_developer", role_title: "Junior Developer", onboarding_complete: false,
+  };
 
   it("remembers the account and unlocks with the password alone", async () => {
     const user = userEvent.setup();

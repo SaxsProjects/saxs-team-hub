@@ -1,0 +1,61 @@
+/* Role dashboard, onboarding actions, profile photo and two-factor pieces. */
+.role-chip { vertical-align: middle; }
+.role-card { padding: 22px; display: grid; gap: 8px; align-content: start; }
+.role-title { font-size: 18px; font-weight: 700; color: var(--navy); line-height: 24px; }
+.role-focus { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.role-focus li { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; line-height: 18px; }
+.role-focus svg { color: var(--success); flex: none; margin-top: 2px; }
+.card > .role-focus, .card > .setting-title, .card > .swatches, .card > .tool-links { margin-left: 22px; margin-right: 22px; }
+.card > .role-focus:last-child, .card > .tool-links:last-child { margin-bottom: 20px; }
+.card-head + .tool-links { margin-top: 0; }
+
+.reading { display: grid; gap: 8px; padding: 22px; }
+.step-body .reading { padding: 0; }
+.reading-points { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13px; line-height: 20px; }
+
+.copy-box { display: grid; gap: 8px; padding: 18px 22px; }
+.step-body .copy-box { padding: 0; }
+.copy-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.copy-head .btn { padding: 6px 12px; }
+.copy-head .btn svg { vertical-align: -2px; margin-right: 4px; }
+.copy-text { margin: 0; padding: 12px; border-radius: var(--radius); background: var(--canvas); border: 1px solid var(--border); font: 12px/18px var(--font); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.brand-kit { display: grid; gap: 20px; padding: 0 22px 22px; }
+.step-body .brand-kit { padding: 0; }
+.logo-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.logo-tile { display: grid; gap: 8px; justify-items: center; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); min-width: 140px; font-size: 12px; font-weight: 600; }
+.logo-tile img { height: 44px; width: auto; max-width: 180px; object-fit: contain; }
+.logo-tile:hover { border-color: var(--brand); }
+.swatches { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.swatches li { display: flex; gap: 10px; align-items: center; }
+.swatch { width: 36px; height: 36px; border-radius: var(--radius); border: 1px solid var(--border); flex: none; }
+.swatch-text { display: grid; font-size: 12px; line-height: 16px; min-width: 0; }
+.swatches-compact { margin-bottom: 14px; }
+.font-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.font-list svg, .photo-help svg, .tool-links svg, .tf-steps svg { vertical-align: -1px; }
+.tool-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+.photo-card { display: grid; gap: 12px; }
+.photo-row { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.photo-text { display: grid; gap: 6px; flex: 1; min-width: 220px; }
+.photo-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+.photo-actions .btn svg { vertical-align: -3px; margin-right: 6px; }
+.photo-help { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; background: var(--canvas); }
+.photo-help summary { cursor: pointer; font-weight: 600; font-size: 12px; color: var(--brand); }
+.photo-help[open] summary { margin-bottom: 10px; }
+
+.tf-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; line-height: 20px; }
+.tf-qr { justify-self: center; padding: 10px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius-md); line-height: 0; }
+.tf-qr img { display: block; width: 180px; height: 180px; image-rendering: pixelated; }
+.btn svg { flex: none; }
+
+.team-progress { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 2px; }
+.team-progress-row { display: flex; align-items: center; gap: 10px; padding: 8px; margin: 0 -8px; border-radius: var(--radius); color: inherit; }
+.team-progress-row:hover { background: var(--canvas); }
+.team-progress-text { display: grid; flex: 1; min-width: 0; }
+.team-progress-text .row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 600px) {
+  .photo-row { flex-direction: column; }
+  .logo-tile { flex: 1; }
+}

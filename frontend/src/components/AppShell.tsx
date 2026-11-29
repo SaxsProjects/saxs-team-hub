@@ -9,7 +9,8 @@ import { clock, firstName, shortDate } from "../lib/format";
 import { Avatar } from "./Avatar";
 import { GlobalSearch } from "./GlobalSearch";
 import { PasskeyOffer } from "./TrustedDevices";
-import { FOUNDER_NAV, MEMBER_NAV, SETTINGS_ITEM, type NavItem } from "./nav";
+import { FOUNDER_NAV, SETTINGS_ITEM, memberNav, type NavItem } from "./nav";
+import { displayName, roleInfo } from "../lib/roles";
 import markLight from "../assets/logo-mark-light.png";
 import wordLight from "../assets/logo-wordmark-light.png";
 import { APP_VERSION } from "../lib/version";
@@ -18,10 +19,16 @@ import "./AppShell.css";
 export function AppShell({ children }: { children: ReactNode }) {
   const { me } = useAuth();
   const isAdmin = me?.role === "admin";
-  const nav = isAdmin ? FOUNDER_NAV : MEMBER_NAV;
+  const nav = isAdmin ? FOUNDER_NAV : memberNav(me);
+  const roleTitle = roleInfo(me?.role_key)?.title ?? (isAdmin ? "Founder" : "Team member");
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   useEffect(() => setDrawerOpen(false), [location.pathname]);
+  // A new page starts at the top, not where the last one was scrolled to.
+  // (Braces matter: browsers can return a Promise from scrollTo, which React would take for a clean-up.)
+  useEffect(() => {
+    window.scrollTo?.(0, 0);
+  }, [location.pathname]);
 
   const dashboard = useQuery({
     queryKey: ["dashboard"],
@@ -58,7 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="sidebar-foot">
           <SideLink item={SETTINGS_ITEM} />
           <hr className="sidebar-divider" />
-          <p className="sidebar-role">{isAdmin ? "FOUNDER · ADMIN" : "TEAM MEMBER"}</p>
+          <p className="sidebar-role">{roleTitle.toUpperCase()}</p>
           <p className="sidebar-version">Team Hub v{APP_VERSION}</p>
         </div>
       </aside>
@@ -131,19 +138,20 @@ function UserMenu() {
   const navigate = useNavigate();
   const menuId = useId();
   const isAdmin = me?.role === "admin";
-  const name = me?.full_name ?? (isAdmin ? "Phathutshedzo Mamagau" : me?.email);
+  const name = displayName(me);
   return (
     <div className="popover-anchor" ref={ref}>
       <button className="user-btn" aria-haspopup="menu" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}>
         <Avatar url={me?.avatar_url} name={name} size={36} />
         <span className="user-text">
           <span className="user-name">{isAdmin ? firstName(name) : name}</span>
-          <span className="user-role">{isAdmin ? "Founder" : "Team member"}</span>
+          <span className="user-role">{roleInfo(me?.role_key)?.title ?? (isAdmin ? "Founder" : "Team member")}</span>
         </span>
         <ChevronRight size={16} className="muted" aria-hidden="true" />
       </button>
       {open && (
         <div className="popover menu" role="menu" id={menuId}>
+          <p className="menu-role">{roleInfo(me?.role_key)?.title ?? (isAdmin ? "Founder" : "Team member")}</p>
           <p className="menu-email">{me?.email}</p>
           <button
             role="menuitem"

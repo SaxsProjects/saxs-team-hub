@@ -16,6 +16,7 @@ from ..payouts import format_zar
 from ..schemas import (
     AuditOut,
     DocumentOut,
+    GithubUsernameIn,
     OnboardingItemOut,
     OnboardingUpdate,
     PayoutOut,
@@ -24,7 +25,7 @@ from ..schemas import (
     SensitiveIn,
 )
 from ..security import decrypt_json
-from ..services import audit, today_local
+from ..services import audit, complete_onboarding_item, sync_stage, today_local
 from .people import current_rate, mask, person_out, save_sensitive
 
 router = APIRouter(prefix="/api", tags=["team member"])
@@ -52,8 +53,33 @@ def tick_my_item(item_id: int, body: OnboardingUpdate, db: Session = Depends(get
     item.done = body.done
     item.done_at = datetime.now(UTC) if body.done else None
     audit(db, user.email, "onboarding.update", "onboarding_item", item.id, after={"key": item.key, "done": body.done})
+    sync_stage(db, user.person, user.email)
     db.commit()
     return item
+
+
+@router.put("/me/github", response_model=PersonOut)
+def my_github(body: GithubUsernameIn, db: Session = Depends(get_db), user: User = Depends(require_member)):
+    """A developer shares their GitHub username so the founder can invite them to the organisation."""
+    person = user.person
+    before = person.github_username
+    person.github_username = body.username
+    audit(db, user.email, "person.github_username", "person", person.id, {"set": bool(before)}, {"set": True})
+    complete_onboarding_item(db, person, "github_username", user.email)
+    db.commit()
+    if before != body.username:
+        notify_admin(
+            f"GitHub username shared: {person.full_name}",
+            f"{person.full_name} shared their GitHub username: {body.username}\n\n"
+            "Invite them to the SaxsProjects GitHub organisation with least-privilege access, then tick "
+            '"GitHub organisation invitation accepted" on their onboarding checklist once they accept.',
+            kind="offers",
+            db=db,
+            link=f"/team/{person.id}",
+            discord="A team member shared their GitHub username",
+        )
+        db.commit()
+    return person_out(person)
 
 
 @router.put("/me/sensitive", status_code=204)

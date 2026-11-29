@@ -7,7 +7,7 @@ Interactive API docs are at `/docs` when `ENVIRONMENT` is not `production`.
 
 | Area | Endpoints | Who |
 |---|---|---|
-| Auth | `POST /api/auth/login` · `POST /api/auth/set-password` (invite or reset link) · `POST /api/auth/forgot-password` · `POST /api/auth/change-password` (returns a new token, signs out other sessions) · `GET /api/auth/me` · `POST /api/auth/2fa/setup` · `POST /api/auth/2fa/enable` | everyone |
+| Auth | `POST /api/auth/login` · `POST /api/auth/set-password` (invite or reset link) · `POST /api/auth/forgot-password` · `POST /api/auth/change-password` (returns a new token, signs out other sessions) · `GET /api/auth/me` · `POST /api/auth/2fa/setup` (needs the current password; returns the setup key and a QR code) · `POST /api/auth/2fa/enable` (wrong passwords and codes have their own limit, separate from sign-in) · `POST /api/auth/2fa/disable` (password and a current code; not for the founder while two-factor is required) | everyone |
 | People | `GET/POST /api/people` · `GET/PATCH/DELETE /api/people/{id}` (a rate change takes `rate_bp`, `rate_review_note` and optional `rate_effective_from`; `fee_terms` is `standard` or `deferred`) · `GET /api/people/{id}/rates` · `POST /api/people/{id}/stage` · `PUT/GET /api/people/{id}/sensitive` · `GET/POST /api/people/{id}/documents` · `POST /api/people/{id}/invite` (new set-password link) · `POST /api/people/{id}/access` (`{"active": false}` at offboarding signs them out everywhere) | admin |
 | Offers | `GET/POST /api/offers` · `GET/PATCH /api/offers/{id}` · `POST /api/offers/{id}/pdf` · `POST /api/offers/{id}/send` · `POST /api/offers/{id}/revoke` · `GET /api/pipeline` | admin |
 | Candidate link | `GET /api/public/offers/{token}` · `GET …/{token}/pdf` · `POST …/{token}/accept` · `POST …/{token}/decline` | anyone with the link |
@@ -20,7 +20,7 @@ Interactive API docs are at `/docs` when `ENVIRONMENT` is not `production`.
 | Invoices | `GET/POST /api/invoices` (from an accepted quotation, optionally `portion_percent` for a deposit) · `GET/PATCH/DELETE /api/invoices/{id}` (drafts only) · `POST …/issue` · `POST …/payments` (issues a receipt, triggers payouts) · `POST …/credit-notes` · `GET …/receipts` · `GET …/credit-notes` · `GET …/pdf` | admin |
 | Receipts & credit notes | `GET /api/receipts/{id}/pdf` · `GET /api/credit-notes/{id}/pdf` | admin |
 | Finance overview | `GET /api/finance/readiness` (what is still missing, never the values) · `GET /api/finance/summary` | admin |
-| Team member | `GET /api/me/profile` · `GET/PATCH /api/me/onboarding` · `PUT/GET /api/me/sensitive` · `GET /api/me/projects` · `GET /api/me/payouts` · `POST /api/me/payouts/{id}/request-payment` (once due; reminder allowed after 3 days; emails the founder) · `GET /api/me/rates` · `GET /api/me/task-orders` · `POST /api/me/task-orders/{id}/confirm` · `POST …/decline` · `POST …/submit` · `GET /api/me/documents` · `GET /api/documents/{id}` | the member, own data only |
+| Team member | `GET /api/me/profile` · `GET/PATCH /api/me/onboarding` · `PUT /api/me/github` (shares their GitHub username with the founder) · `PUT/DELETE /api/me/avatar` · `GET /api/me/avatar.jpg` (their photo as a JPEG, to use in Zoho Mail) · `PUT/GET /api/me/sensitive` · `GET /api/me/projects` · `GET /api/me/payouts` · `POST /api/me/payouts/{id}/request-payment` (once due; reminder allowed after 3 days; emails the founder) · `GET /api/me/rates` · `GET /api/me/task-orders` · `POST /api/me/task-orders/{id}/confirm` · `POST …/decline` · `POST …/submit` · `GET /api/me/documents` · `GET /api/documents/{id}` | the member, own data only |
 | System | `GET /api/health` · `GET /api/audit` (admin) · `POST /api/jobs/daily` (`X-Jobs-Token`) | |
 
 ## Pages for email links
@@ -155,8 +155,8 @@ The template library (`app/routers/templates.py`, founder only) keeps the offici
 
 One request per screen, aggregated in the database:
 
-- `GET /api/dashboard` (founder): payouts unpaid / due now / due in 7 days / waiting for the First Client Payment / payment requested / paid this year; invoices outstanding and overdue; quotations awaiting an answer; Task Orders by status and overdue reviews; people by status; money received this year.
-- `GET /api/me/overview` (team member): current rate, amount owed, due now, how many payouts can be requested, next due date, amount waiting for the First Client Payment, paid this year, Task Orders to confirm / in progress / awaiting review, open onboarding items.
+- `GET /api/dashboard` (founder): payouts unpaid / due now / due in 7 days / waiting for the First Client Payment / payment requested / paid this year; invoices outstanding and overdue; quotations awaiting an answer; Task Orders by status and overdue reviews; people by status; money received this year; team onboarding (people who accepted an offer, how many have finished their checklist, and each person's progress), counted from the checklists themselves.
+- `GET /api/me/overview` (team member): current rate, amount owed, due now, how many payouts can be requested, next due date, amount coming up later (unpaid, due after today), amount waiting for the First Client Payment, paid this year, Task Orders to confirm / in progress / awaiting review, open onboarding items.
 - `GET /api/payment-list.csv` (founder, `?requested_only=true` optional): unpaid payouts that are due, to pay from in the banking app. Deliberately without bank account numbers (beneficiaries live in the bank); cells are protected against spreadsheet formula injection; every export is audited.
 
 ## Backups

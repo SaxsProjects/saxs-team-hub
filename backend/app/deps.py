@@ -250,5 +250,8 @@ refresh_limiter = RateLimiter(60, 300, "refresh")  # the app renews about every 
 login_failures = AccountThrottle("login-failures")  # keyed by account + IP: the hard lock
 account_failures = AccountThrottle("account-failures")  # keyed by account: stops spread-out guessing
 totp_failures = AccountThrottle("totp-failures")  # keyed by account: hard ceiling on 2FA code guesses
+# Wrong passwords/codes while signed in (turning two-factor on or off). Kept apart from the sign-in counters so
+# someone holding a session can't burn them to lock the owner out of signing in.
+two_factor_changes = AccountThrottle("two-factor-changes")
 reset_requests = AccountThrottle("reset-requests")
 public_offer_limiter = RateLimiter(60, 300, "public-offer")

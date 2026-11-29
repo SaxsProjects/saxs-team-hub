@@ -18,6 +18,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import true
 
 from .db import Base, UTCDateTime, utcnow
+from .roles import role_title, step_for
 
 # Pipeline stages for a person (README §4.2).
 STAGES = ("draft", "sent", "viewed", "accepted", "declined", "expired", "agreement_signed", "onboarded")
@@ -200,6 +201,10 @@ class Person(Base):
     rate_bp: Mapped[int] = mapped_column(Integer, default=INITIAL_RATE_BP)
     rate_review_note: Mapped[str | None] = mapped_column(Text)
     fee_terms: Mapped[str] = mapped_column(String(16), default="standard", server_default="standard")
+    # Their team role (see app/roles.py), set from the accepted offer; the founder can change it.
+    role_key: Mapped[str | None] = mapped_column(String(40))
+    # Shared by a developer during onboarding so the founder can invite them to the GitHub organisation.
+    github_username: Mapped[str | None] = mapped_column(String(39))
     # Encrypted at rest (Fernet). Only collected when needed (POPIA).
     sensitive_enc: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -218,6 +223,10 @@ class Person(Base):
     @property
     def sign_in_email(self) -> str:
         return self.login_email or self.email
+
+    @property
+    def role_title(self) -> str | None:
+        return role_title(self.role_key)
 
 
 class RatePeriod(Base):
@@ -320,6 +329,20 @@ class OnboardingItem(Base):
     person: Mapped[Person] = relationship(back_populates="onboarding_items")
 
     __table_args__ = (UniqueConstraint("person_id", "key"),)
+
+    @property
+    def who(self) -> str:
+        """member (they tick it), founder (the founder confirms) or auto (ticks itself when they do it in the hub)."""
+        step = step_for(self.key, self.person.role_key if self.person else None)
+        if step:
+            return step.who
+        return "member" if self.member_can_complete else "founder"
+
+    @property
+    def action(self) -> str:
+        """What the checklist lets them do right there (see app/roles.py)."""
+        step = step_for(self.key, self.person.role_key if self.person else None)
+        return step.action if step else ("tick" if self.member_can_complete else "none")
 
 
 class Project(Base):

@@ -46,6 +46,14 @@ async def read_avatar_upload(file: UploadFile) -> bytes:
     return clean_avatar(data)
 
 
+def as_jpeg(webp: bytes) -> bytes:
+    """A stored picture as a JPEG (for accounts such as Zoho Mail that may not take WebP)."""
+    with Image.open(io.BytesIO(webp)) as img:
+        out = io.BytesIO()
+        img.convert("RGB").save(out, format="JPEG", quality=90)
+    return out.getvalue()
+
+
 def avatar_url(user) -> str | None:
     """A cache-busting URL that changes whenever the picture changes."""
     if user is None or user.avatar_updated_at is None:
