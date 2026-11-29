@@ -34,7 +34,7 @@ The Team Hub is SaxsProjects' private back office for its contractor team. It **
 | Role | Who | What they can do |
 |---|---|---|
 | **Admin** | The founder | Everything. Two-factor login is required in production |
-| **Team member** | A contractor who accepted an offer | See only their own: profile, onboarding checklist, projects and rate, Task Orders, payouts and statements, documents; request payment of a due payout |
+| **Team member** | A contractor who accepted an offer | See only their own: profile, onboarding checklist, projects and rate, Task Orders, payouts and statements, documents; request payment of a due payout. Operations & HR also see the team's onboarding progress; Business Development & Finance also see sales and money totals |
 | **Candidate** | Someone who received an offer | No account: opens a private link, reads the offer, accepts or declines |
 
 ## 5. How it works, start to finish
@@ -143,7 +143,7 @@ alembic revision --autogenerate -m "..."   # then NAME constraints by hand and a
 2. **Issued documents are immutable.** Corrections are credit notes. Document numbers never repeat or skip.
 3. **Audit log is append-only.** Never add code that updates or deletes `audit_log`. Audit entries hold ids, not names/emails/bank data.
 4. **The system never moves money.** No payment-provider integrations that send funds without founder approval in the bank.
-5. **Members see only their own data.** Every `/api/me/*` query filters by `user.person_id`; return 404 (not 403) for other people's records.
+5. **Members see only their own data.** Every `/api/me/*` query filters by `user.person_id`; return 404 (not 403) for other people's records. The only exceptions are two role views, checked with `require_role`: Operations & HR see everyone's onboarding progress (`GET /api/team/onboarding`) and Business Development & Finance see sales and money totals (`GET /api/business/summary`). They carry no contact, banking or pay details, and every other role gets 403.
 6. **Concurrent state changes lock the row** (`with_for_update()` + `populate_existing`).
 7. **Every migration must pass `alembic check`** and be reversible; downgrades refuse rather than destroy data.
 8. **Agreement rules live in `terms.py` / `payouts.py`** with tests citing the clause; change them only with the founder's confirmation.

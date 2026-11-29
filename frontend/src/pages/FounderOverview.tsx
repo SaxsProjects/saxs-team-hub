@@ -6,7 +6,7 @@ import { useViewFile } from "../components/DocumentPreview";
 import type { AuditEntry, Dashboard, Project, TaskOrder } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { AssistantPanel, VatCard } from "../components/Assistant";
-import { Avatar } from "../components/Avatar";
+import { TeamOnboardingCard } from "../components/TeamViews";
 import "../components/roles.css";
 import { ErrorNote, Skeleton, StatCard } from "../components/ui";
 import { describeAudit } from "../lib/activity";
@@ -60,7 +60,6 @@ export function FounderOverview() {
   const team = d?.team_onboarding.team ?? 0;
   const onboarded = d?.team_onboarding.fully_onboarded ?? 0;
   const settling = team - onboarded;
-  const teamRows = d?.team_onboarding.members ?? [];
   const active = (projects.data ?? []).filter((p) => ACTIVE.has(p.status));
   const inProgress = active.filter((p) => p.status === "in_progress").length;
 
@@ -148,35 +147,7 @@ export function FounderOverview() {
             </Link>
           )}
         </section>
-        <section className="card momentum-card">
-          <p className="momentum-label">Team onboarding</p>
-          <p className="momentum-line">
-            <span className="momentum-value num">{d ? `${onboarded} of ${team}` : "–"}</span>
-            <span className="momentum-sub">{team === 1 ? "team member fully onboarded" : "team members fully onboarded"}</span>
-          </p>
-          <div className="momentum-bars" role="img" aria-label={`${onboarded} of ${team} fully onboarded`}>
-            {Array.from({ length: Math.max(team, 1) }, (_, i) => (
-              <span key={i} className={i < onboarded ? "on" : ""} />
-            ))}
-          </div>
-          {d && team === 0 && <p className="momentum-sub">People appear here once they accept an offer.</p>}
-          {teamRows.length > 0 && (
-            <ul className="team-progress">
-              {teamRows.slice(0, 5).map((m) => (
-                <li key={m.person_id}>
-                  <Link to={`/team/${m.person_id}`} className="team-progress-row">
-                    <Avatar url={m.avatar_url} name={m.full_name} size={28} />
-                    <span className="team-progress-text">
-                      <span className="row-title">{m.full_name}</span>
-                      <span className="row-sub">{m.complete ? (m.role_title ?? "Team member") : (m.next_step ?? m.role_title ?? "")}</span>
-                    </span>
-                    <span className={`chip ${m.complete ? "chip-success" : "chip-warning"}`}>{m.complete ? "Onboarded" : `${m.done} of ${m.total}`}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <TeamOnboardingCard data={d?.team_onboarding} linkToProfiles limit={5} />
       </div>
 
       <div className="grid-2-1">

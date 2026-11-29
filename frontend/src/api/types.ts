@@ -89,6 +89,19 @@ export interface TeamMemberProgress {
   next_step: string | null;
 }
 
+/** Sales and money totals for Business Development & Finance (no one's pay or contact details). */
+export interface BusinessSummary {
+  today: string;
+  received_this_year_cents: number;
+  invoices: Dashboard["invoices"];
+  quotations_awaiting_answer: number;
+  proposals_by_status: Partial<Record<"draft" | "issued" | "accepted" | "declined" | "expired", number>>;
+  proposals_open_cents: number;
+  proposals_accepted_this_year_cents: number;
+  enquiries_by_status: Partial<Record<"new" | "contacted" | "converted" | "closed", number>>;
+  enquiries_this_month: number;
+}
+
 /** People who accepted an offer and their checklist progress, counted from the database. */
 export interface TeamOnboarding {
   team: number;

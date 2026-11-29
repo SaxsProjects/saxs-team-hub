@@ -16,18 +16,21 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..avatars import avatar_url
 from ..db import get_db
-from ..deps import require_admin, require_member
+from ..deps import require_admin, require_member, require_role
 from ..models import (
     ClientPayment,
+    Enquiry,
     Invoice,
     OnboardingItem,
     Payout,
     Person,
+    Proposal,
     Quotation,
     Receipt,
     TaskOrder,
     User,
 )
+from ..roles import BUSINESS_DEVELOPMENT_FINANCE, OPERATIONS_HR
 from ..services import TEAM_STAGES, audit, local_tz, onboarding_progress, today_local
 from ..vat import vat_position
 from .me import REQUEST_AGAIN_AFTER
@@ -103,6 +106,20 @@ class DashboardOut(BaseModel):
     team_onboarding: TeamOnboardingOut
 
 
+class BusinessSummaryOut(BaseModel):
+    """Sales and money totals for Business Development & Finance: totals only, nobody's pay or contact details."""
+
+    today: date
+    received_this_year_cents: int
+    invoices: InvoiceSummary
+    quotations_awaiting_answer: int
+    proposals_by_status: dict[str, int]
+    proposals_open_cents: int  # issued, waiting for the client's answer
+    proposals_accepted_this_year_cents: int
+    enquiries_by_status: dict[str, int]
+    enquiries_this_month: int
+
+
 class MemberOverviewOut(BaseModel):
     today: date
     current_rate_bp: int
@@ -174,13 +191,49 @@ def _received_this_year(db: Session, today: date) -> int:
     )
 
 
+def _invoice_summary(db: Session, today: date) -> InvoiceSummary:
+    open_inv = Invoice.status.in_(OPEN_INVOICE)
+    balance = Invoice.total_cents - Invoice.paid_cents - Invoice.credited_cents
+    overdue_inv = (open_inv, Invoice.due_date < today)
+    return InvoiceSummary(
+        outstanding_count=_count(db, Invoice, open_inv),
+        outstanding_cents=_sum(db, balance, open_inv),
+        overdue_count=_count(db, Invoice, *overdue_inv),
+        overdue_cents=_sum(db, balance, *overdue_inv),
+        draft_count=_count(db, Invoice, Invoice.status == "draft"),
+    )
+
+
+@router.get("/team/onboarding", response_model=TeamOnboardingOut)
+def team_onboarding_view(db: Session = Depends(get_db), _: User = Depends(require_role(OPERATIONS_HR))):
+    """Operations & HR: everyone's checklist progress, the same numbers as the founder's overview."""
+    return team_onboarding(db)
+
+
+@router.get("/business/summary", response_model=BusinessSummaryOut)
+def business_summary(db: Session = Depends(get_db), _: User = Depends(require_role(BUSINESS_DEVELOPMENT_FINANCE))):
+    """Business Development & Finance: the sales pipeline and money in, as totals."""
+    today = today_local()
+    month_start = datetime.combine(today.replace(day=1), time(), tzinfo=local_tz()).astimezone(UTC)
+    return BusinessSummaryOut(
+        today=today,
+        received_this_year_cents=_received_this_year(db, today),
+        invoices=_invoice_summary(db, today),
+        quotations_awaiting_answer=_count(db, Quotation, Quotation.status == "issued"),
+        proposals_by_status=_by_status(db, Proposal.status),
+        proposals_open_cents=_sum(db, Proposal.total_cents, Proposal.status == "issued"),
+        proposals_accepted_this_year_cents=_sum(
+            db, Proposal.total_cents, Proposal.status == "accepted", Proposal.updated_at >= _year_start_utc(today)
+        ),
+        enquiries_by_status=_by_status(db, Enquiry.status),
+        enquiries_this_month=_count(db, Enquiry, Enquiry.created_at >= month_start),
+    )
+
+
 @router.get("/dashboard", response_model=DashboardOut)
 def dashboard(db: Session = Depends(get_db), _: User = Depends(require_admin)):
     today = today_local()
     unpaid = Payout.paid_at.is_(None)
-    open_inv = Invoice.status.in_(OPEN_INVOICE)
-    balance = Invoice.total_cents - Invoice.paid_cents - Invoice.credited_cents
-    overdue_inv = (open_inv, Invoice.due_date < today)
     return DashboardOut(
         today=today,
         payouts=PayoutSummary(
@@ -195,13 +248,7 @@ def dashboard(db: Session = Depends(get_db), _: User = Depends(require_admin)):
             payment_requested_count=_count(db, Payout, unpaid, Payout.payment_requested_at.is_not(None)),
             paid_this_year_cents=_sum(db, Payout.amount_cents, Payout.paid_at >= _year_start_utc(today)),
         ),
-        invoices=InvoiceSummary(
-            outstanding_count=_count(db, Invoice, open_inv),
-            outstanding_cents=_sum(db, balance, open_inv),
-            overdue_count=_count(db, Invoice, *overdue_inv),
-            overdue_cents=_sum(db, balance, *overdue_inv),
-            draft_count=_count(db, Invoice, Invoice.status == "draft"),
-        ),
+        invoices=_invoice_summary(db, today),
         quotations_awaiting_answer=_count(db, Quotation, Quotation.status == "issued"),
         task_orders_by_status=_by_status(db, TaskOrder.status),
         task_reviews_overdue=_count(db, TaskOrder, TaskOrder.status == "submitted", TaskOrder.review_due_on < today),

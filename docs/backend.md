@@ -21,6 +21,7 @@ Interactive API docs are at `/docs` when `ENVIRONMENT` is not `production`.
 | Receipts & credit notes | `GET /api/receipts/{id}/pdf` · `GET /api/credit-notes/{id}/pdf` | admin |
 | Finance overview | `GET /api/finance/readiness` (what is still missing, never the values) · `GET /api/finance/summary` | admin |
 | Team member | `GET /api/me/profile` · `GET/PATCH /api/me/onboarding` · `PUT /api/me/github` (shares their GitHub username with the founder) · `PUT/DELETE /api/me/avatar` · `GET /api/me/avatar.jpg` (their photo as a JPEG, to use in Zoho Mail) · `PUT/GET /api/me/sensitive` · `GET /api/me/projects` · `GET /api/me/payouts` · `POST /api/me/payouts/{id}/request-payment` (once due; reminder allowed after 3 days; emails the founder) · `GET /api/me/rates` · `GET /api/me/task-orders` · `POST /api/me/task-orders/{id}/confirm` · `POST …/decline` · `POST …/submit` · `GET /api/me/documents` · `GET /api/documents/{id}` | the member, own data only |
+| Role views | `GET /api/team/onboarding` (everyone's checklist progress, the same numbers as the founder's overview) · `GET /api/business/summary` (money received, invoices outstanding and overdue, proposals and quotations waiting, enquiries; totals only) | Operations & HR, and Business Development & Finance respectively (and the founder); no contact, banking or pay details |
 | System | `GET /api/health` · `GET /api/audit` (admin) · `POST /api/jobs/daily` (`X-Jobs-Token`) | |
 
 ## Pages for email links

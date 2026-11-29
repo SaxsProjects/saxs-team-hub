@@ -6,6 +6,7 @@ import type { MemberOverview, MyProject, OnboardingItem, Payout, TaskOrder } fro
 import { useAuth } from "../auth/AuthContext";
 import { AssistantPanel } from "../components/Assistant";
 import { RoleCard, RoleChip, ToolkitPanel } from "../components/RoleToolkit";
+import { BusinessNumbersPanel, TeamOnboardingPanel } from "../components/TeamViews";
 import { ErrorNote, Skeleton, StatCard } from "../components/ui";
 import { firstName, greeting, longDate, percent, rands, shortDate } from "../lib/format";
 import "./overview.css";
@@ -141,6 +142,23 @@ export function MyWorkspace() {
         <StatCard label="Paid this year" value={o ? rands(o.paid_this_year_cents) : <Skeleton w={120} h={30} />} note="Year to date" />
         <StatCard label="Your current rate" value={o ? percent(o.current_rate_bp) : <Skeleton w={60} h={30} />} note="Revenue share" />
       </div>
+
+      {/* Shared views that come with the role (the rest of the page is the member's own data). */}
+      {me?.role_key === "operations_hr" && (
+        <div className="stack">
+          <TeamOnboardingPanel />
+          <p className="field-hint">
+            Everyone’s checklist progress, from the same numbers the founder sees. Contact, banking and pay details stay private
+            to each person and the founder.
+          </p>
+        </div>
+      )}
+      {me?.role_key === "business_development_finance" && (
+        <>
+          <h3 className="card-title" style={{ fontSize: 18 }}>Business numbers</h3>
+          <BusinessNumbersPanel />
+        </>
+      )}
 
       <div className="grid-2-1">
         <section className="card">
