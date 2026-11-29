@@ -201,7 +201,7 @@ export function GlobalSearch({ isAdmin, nav }: { isAdmin: boolean; nav: NavItem[
       </button>
       <div className={`search popover-anchor ${expanded ? "is-expanded" : ""}`} ref={ref} role="search">
         <Search size={18} className="muted" aria-hidden="true" />
-        <input
+        <input name="global-search"
           ref={inputRef}
           className="search-input"
           placeholder={isAdmin ? "Search people, projects, Task Orders, invoices" : "Search my Task Orders and documents"}

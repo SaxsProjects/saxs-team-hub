@@ -98,7 +98,7 @@ export function MyDocuments() {
     <div className="page">
       <PageHead title="My documents" sub="Your agreements, statements and team policies." />
       <div className="toolbar">
-        <input
+        <input name="document-search"
           className="input"
           type="search"
           placeholder="Search documents"

@@ -91,8 +91,8 @@ export function AuditHistory() {
       </PageHead>
 
       <div className="filters">
-        <input className="input" type="search" placeholder="Search events or entity ID" aria-label="Search events" value={search} onChange={(e) => (setSearch(e.target.value), reset())} />
-        <select className="input" aria-label="Action" value={action} onChange={(e) => (setAction(e.target.value), reset())}>
+        <input name="audit-search" className="input" type="search" placeholder="Search events or entity ID" aria-label="Search events" value={search} onChange={(e) => (setSearch(e.target.value), reset())} />
+        <select name="audit-action" className="input" aria-label="Action" value={action} onChange={(e) => (setAction(e.target.value), reset())}>
           <option value="">All actions</option>
           {actions.map((a) => (
             <option key={a} value={a}>
@@ -100,7 +100,7 @@ export function AuditHistory() {
             </option>
           ))}
         </select>
-        <select className="input" aria-label="Entity" value={entity} onChange={(e) => (setEntity(e.target.value), reset())}>
+        <select name="audit-entity" className="input" aria-label="Entity" value={entity} onChange={(e) => (setEntity(e.target.value), reset())}>
           <option value="">All entities</option>
           {entities.map((a) => (
             <option key={a} value={a}>
@@ -109,9 +109,9 @@ export function AuditHistory() {
           ))}
         </select>
         <div className="date-range">
-          <input className="input" type="date" aria-label="From date" value={from} max={to || undefined} onChange={(e) => (setFrom(e.target.value), reset())} />
+          <input name="audit-from" className="input" type="date" aria-label="From date" value={from} max={to || undefined} onChange={(e) => (setFrom(e.target.value), reset())} />
           <span aria-hidden="true">–</span>
-          <input className="input" type="date" aria-label="To date" value={to} min={from || undefined} onChange={(e) => (setTo(e.target.value), reset())} />
+          <input name="audit-to" className="input" type="date" aria-label="To date" value={to} min={from || undefined} onChange={(e) => (setTo(e.target.value), reset())} />
         </div>
       </div>
 

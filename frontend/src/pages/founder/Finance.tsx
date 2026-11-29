@@ -164,8 +164,8 @@ interface Ctx {
 function ListTools({ search, onSearch, placeholder, status, onStatus, options }: { search: string; onSearch: (s: string) => void; placeholder: string; status: string; onStatus: (s: string) => void; options: [string, string][] }) {
   return (
     <div className="list-tools">
-      <input className="input" type="search" placeholder={placeholder} aria-label={placeholder} value={search} onChange={(e) => onSearch(e.target.value)} />
-      <select className="input" aria-label="Status" value={status} onChange={(e) => onStatus(e.target.value)}>
+      <input name="finance-search" className="input" type="search" placeholder={placeholder} aria-label={placeholder} value={search} onChange={(e) => onSearch(e.target.value)} />
+      <select name="finance-status" className="input" aria-label="Status" value={status} onChange={(e) => onStatus(e.target.value)}>
         {options.map(([v, l]) => (
           <option key={v} value={v}>
             {l}
@@ -1001,7 +1001,7 @@ function ClientDialog({ client, onClose, onSaved }: { client?: Client; onClose: 
           <textarea id="cl-address" className="input textarea" maxLength={1000} value={f.address} onChange={set("address")} />
         </Field>
         <label className="row-sub" style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-          <input type="checkbox" checked={reminders} onChange={(e) => setReminders(e.target.checked)} style={{ marginTop: 3 }} />
+          <input name="send-reminders" type="checkbox" checked={reminders} onChange={(e) => setReminders(e.target.checked)} style={{ marginTop: 3 }} />
           <span>Email this client payment reminders and monthly statements automatically (needs an email address).</span>
         </label>
         <FormError error={error} />
@@ -1043,9 +1043,9 @@ export function LineEditor({ lines, onChange }: { lines: LineDraft[]; onChange: 
       <legend className="field-label">Lines</legend>
       {lines.map((l, i) => (
         <div key={i} className="line-row">
-          <input className="input" aria-label={`Line ${i + 1} description`} placeholder="Description" maxLength={300} value={l.description} onChange={(e) => set(i, "description", e.target.value)} />
-          <input className="input" aria-label={`Line ${i + 1} quantity`} inputMode="decimal" value={l.quantity} onChange={(e) => set(i, "quantity", e.target.value)} />
-          <input className="input" aria-label={`Line ${i + 1} unit price`} inputMode="decimal" placeholder="Price (R)" value={l.price} onChange={(e) => set(i, "price", e.target.value)} />
+          <input name={`line-${i}-description`} className="input" aria-label={`Line ${i + 1} description`} placeholder="Description" maxLength={300} value={l.description} onChange={(e) => set(i, "description", e.target.value)} />
+          <input name={`line-${i}-quantity`} className="input" aria-label={`Line ${i + 1} quantity`} inputMode="decimal" value={l.quantity} onChange={(e) => set(i, "quantity", e.target.value)} />
+          <input name={`line-${i}-unit-price`} className="input" aria-label={`Line ${i + 1} unit price`} inputMode="decimal" placeholder="Price (R)" value={l.price} onChange={(e) => set(i, "price", e.target.value)} />
           <button type="button" className="icon-btn danger" aria-label={`Remove line ${i + 1}`} disabled={lines.length === 1} onClick={() => onChange(lines.filter((_, j) => j !== i))}>
             <Trash2 size={15} />
           </button>

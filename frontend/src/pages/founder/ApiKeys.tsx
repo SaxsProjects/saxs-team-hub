@@ -84,7 +84,7 @@ function NewKeyDialog({ onClose, onMade }: { onClose: () => void; onMade: () => 
       {make.data ? (
         <div style={{ display: "grid", gap: 12 }}>
           <p>This is the only time the key is shown. Put it in the other system's secret settings (never in code).</p>
-          <input className="input num" readOnly value={make.data.key} aria-label="New API key" onFocus={(e) => e.currentTarget.select()} />
+          <input name="new-api-key" className="input num" readOnly value={make.data.key} aria-label="New API key" onFocus={(e) => e.currentTarget.select()} />
           <div className="detail-actions">
             <button className="btn btn-secondary" onClick={() => navigator.clipboard?.writeText(make.data!.key)}>
               Copy
@@ -103,7 +103,7 @@ function NewKeyDialog({ onClose, onMade }: { onClose: () => void; onMade: () => 
             <legend className="stat-label">Permissions</legend>
             {SCOPES.map((s) => (
               <label key={s.key} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <input
+                <input name={`scope-${s.key}`}
                   type="checkbox"
                   checked={scopes.includes(s.key)}
                   onChange={(e) => setScopes(e.target.checked ? [...scopes, s.key] : scopes.filter((x) => x !== s.key))}
