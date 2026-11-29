@@ -256,3 +256,12 @@ def test_guessing_on_the_two_factor_screen_never_locks_the_owner_out_of_signing_
         client.post("/api/auth/2fa/setup", headers=member, json={"password": f"guess-{i}"})
     r = client.post("/api/auth/login", json={"email": "lerato@saxsprojects.co.za", "password": "member-password-123"})
     assert r.status_code == 200
+
+
+def test_a_two_factor_lock_is_logged_once_not_on_every_blocked_try(client, admin):
+    _, member = hire(client, admin, "Junior Developer")
+    for i in range(25):
+        client.post("/api/auth/2fa/setup", headers=member, json={"password": f"guess-{i}"})
+    entries = client.get("/api/audit", headers=admin, params={"limit": 200}).json()
+    rows = entries["items"] if isinstance(entries, dict) else entries
+    assert sum(1 for e in rows if e["action"] == "auth.2fa_change_locked") == 1
