@@ -64,6 +64,19 @@ def require_member(user: User = Depends(current_user)) -> User:
     return user
 
 
+def require_role(*role_keys: str):
+    """The founder, or a team member whose role is one of `role_keys` (for the role's shared team views)."""
+
+    def check(user: User = Depends(current_user)) -> User:
+        if user.role == "admin":
+            return require_admin(user)
+        if user.role == "member" and user.person is not None and user.person.role_key in role_keys:
+            return user
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not part of your role")
+
+    return check
+
+
 def _valid_ip(value: str) -> str | None:
     try:
         return str(ipaddress.ip_address(value.strip()))

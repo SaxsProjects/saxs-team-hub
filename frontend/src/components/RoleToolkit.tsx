@@ -6,6 +6,7 @@ import { useAuth } from "../auth/AuthContext";
 import logoFull from "../assets/logo-full.png";
 import logoMark from "../assets/logo-mark.png";
 import { BRAND, GITHUB_ORG_URL, WEEKLY_REPORT, emailSignature, roleInfo, toolkitReadings, type Reading } from "../lib/roles";
+import { BusinessNumbersPanel, TeamOnboardingPanel } from "./TeamViews";
 import { PageHead } from "./ui";
 import "./roles.css";
 
@@ -198,8 +199,10 @@ export function ToolkitPage() {
   return (
     <div className="page">
       <PageHead title={info?.tool?.title ?? "Toolkit"} sub={info?.summary} />
+      {roleKey === "business_development_finance" && <BusinessNumbersPanel />}
       <div className="split">
         <div className="stack">
+          {roleKey === "operations_hr" && <TeamOnboardingPanel />}
           {roleKey === "content_communications" && (
             <section className="card">
               <div className="card-head">

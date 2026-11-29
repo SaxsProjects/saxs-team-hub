@@ -4,6 +4,16 @@ All notable changes to the SaxsProjects Team Hub. Versions follow [Semantic Vers
 MAJOR for changes that break how people or data work, MINOR for new features, PATCH for fixes.
 Each release is tagged `vX.Y.Z` and published on GitHub Releases with its packages.
 
+## [2.5.0] - 2026-11-29
+
+### Added
+- Operations & HR Administrators see the whole team's onboarding progress on their overview and HR toolkit: who
+  is fully set up, each person's next step and how many steps are done. Same numbers as the founder's overview; no
+  contact, banking or pay details.
+- Business Development & Finance Analysts see the business numbers on their overview and Sales playbook: client
+  money received this year, invoices outstanding and overdue, proposals and quotations waiting, proposals accepted
+  this year, and enquiries. Totals only; the team's pay stays with the founder.
+
 ## [2.4.0] - 2026-11-29
 
 ### Added
