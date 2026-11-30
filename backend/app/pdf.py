@@ -71,6 +71,11 @@ def _d(day: date | None) -> str:
 # amount bar on the right, and the company line in the footer.
 
 LOGO = Path(__file__).parent / "assets" / "logo-full.png"
+# One font and one text size for everything on the page (template review, 30 Nov 2026): BODY for every label,
+# value, note, table cell and signature line; only the title, the company name and the footer differ.
+FONT = "Helvetica"
+BODY = 9.5
+NOTE_LH = 4.4  # line height inside wrapped notes
 LIGHT = (234, 241, 253)  # boxes
 STRIPE = (243, 247, 254)  # alternate table rows
 RULE = (96, 132, 214)
@@ -159,12 +164,36 @@ class _Doc(FPDF):
         self.set_text_color(*BLUE)
         self.set_xy(LEFT, y)
         self.cell(0, 11, _safe(self.doc_title))
-        self.set_font("Helvetica", "", 9.5)
+        title_end = LEFT + self.get_string_width(_safe(self.doc_title)) + 8
+        end = self.meta_block(meta, y + 1, title_end)
+        self.set_y(max(y + 13, end) + 4)
+
+    def width_of(self, text: str, style: str = "") -> float:
+        self.set_font(FONT, style, BODY)
+        return self.get_string_width(_safe(text))
+
+    def meta_block(self, meta: list[tuple[str, str]], y: float, min_x: float = 100) -> float:
+        """Numbers and dates as two aligned columns, labels then values, set against the right margin."""
+        if not meta:
+            return y
+        label_w = max(self.width_of(f"{label}:") for label, _ in meta)
+        value_room = RIGHT - max(min_x, RIGHT - 92) - label_w - 3
+        values = []
+        for _, value in meta:
+            value = _safe(value)
+            while self.width_of(value) > value_room and len(value) > 4:
+                value = value[:-4].rstrip() + "..."
+            values.append(value)
+        value_w = max(self.width_of(v) for v in values)
+        x = RIGHT - (label_w + 3 + value_w)
+        self.set_font(FONT, "", BODY)
         self.set_text_color(*NAVY)
-        for i, (label, value) in enumerate(meta):
-            self.set_xy(110, y + 1 + i * 5)
-            self.cell(RIGHT - 110, 5, _safe(f"{label}: {value}"), align="R")
-        self.set_y(max(y + 13, y + 2 + len(meta) * 5) + 3)
+        for i, ((label, _), value) in enumerate(zip(meta, values, strict=True)):
+            self.set_xy(x, y + i * 5.5)
+            self.cell(label_w, 5.5, _safe(f"{label}:"))
+            self.set_x(x + label_w + 3)
+            self.cell(value_w, 5.5, value)
+        return y + len(meta) * 5.5
 
     def from_lines(self) -> list[str]:
         s = self.s
@@ -209,7 +238,7 @@ class _Doc(FPDF):
             for i, line in enumerate(lines):
                 self.set_xy(x, yy)
                 self.set_font("Helvetica", "B" if i == 0 else "", 9.5)
-                self.multi_cell(84, 4.8, _safe(line))
+                self.multi_cell(84, 4.8, _safe(line), align="L")
                 yy = self.get_y()
             return yy
 
@@ -217,7 +246,7 @@ class _Doc(FPDF):
         self.set_y(end + 4)
 
     def section_label(self, text: str, colour=BLUE):
-        self.set_font("Helvetica", "B", 9)
+        self.set_font(FONT, "B", BODY)
         self.set_text_color(*colour)
         self.cell(0, 6, _safe(text.upper()), new_x="LMARGIN", new_y="NEXT")
 
@@ -237,7 +266,7 @@ class _Doc(FPDF):
         self.set_text_color(*NAVY)
         for line in lines:
             self.set_x(LEFT + 5)
-            self.multi_cell(WIDTH - 10, 5, _safe(line), new_x="LMARGIN", new_y="NEXT")
+            self.multi_cell(WIDTH - 10, 5, _safe(line), align="L", new_x="LMARGIN", new_y="NEXT")
         self.set_y(y + height + 4)
 
     def table_rows(self, headings: list[str], rows: list[list[str]], widths: tuple, aligns: tuple):
@@ -249,11 +278,11 @@ class _Doc(FPDF):
             col_widths=widths,
             text_align=aligns,
             headings_style=FontFace(emphasis="BOLD", color=(255, 255, 255), fill_color=NAVY),
-            line_height=5.2,
+            line_height=5.0,
             borders_layout="NONE",
             cell_fill_color=STRIPE,
             cell_fill_mode="ROWS",
-            padding=(1.2, 3),
+            padding=(1.0, 3),
         ) as table:
             table.row([_safe(h) for h in headings])
             for row in rows:
@@ -274,25 +303,36 @@ class _Doc(FPDF):
 
     def bottom(self, notes: list[tuple[str, str]], totals: list[tuple[str, str]], bar_label: str, bar_value: str):
         """Notes on the left; the totals and the blue amount bar on the right."""
-        if self.get_y() > 205:
+        right_h = len(totals) * 5.8 + (3 if totals else 0) + 10
+        self.set_font(FONT, "", BODY)
+        left_h = sum(
+            5 + self.multi_cell(92, NOTE_LH, _safe(text), align="L", dry_run=True, output="HEIGHT") + 2.5 for _, text in notes
+        )
+        if self.get_y() + max(right_h, left_h) > BOTTOM:
             self.add_page()
         y = self.get_y()
         ty = y
         self.set_text_color(*NAVY)
+        room = RIGHT - 118
         for label, value in totals:
-            self.set_font("Helvetica", "", 9.5)
+            value_w = self.width_of(value)
+            label = _safe(label)
+            while self.width_of(label) + 3 + value_w > room and len(label) > 4:
+                label = label[:-4].rstrip() + "..."
+            self.set_font(FONT, "", BODY)
+            self.set_text_color(*NAVY)
             self.set_xy(118, ty)
-            self.cell(40, 5.5, _safe(label))
-            self.cell(RIGHT - 158, 5.5, _safe(value), align="R")
-            ty += 5.5
+            self.cell(room - value_w - 3, 5.5, label)
+            self.set_xy(118, ty)
+            self.cell(room, 5.5, _safe(value), align="R")
+            ty += 5.8
         ty += 3 if totals else 0
         self.set_fill_color(*BLUE)
         self.rect(116, ty, RIGHT - 116, 10, style="F")
         self.set_text_color(255, 255, 255)
-        self.set_font("Helvetica", "B", 9)
+        self.set_font(FONT, "B", BODY)
         self.set_xy(119, ty)
         self.cell(RIGHT - 122, 10, _safe(bar_label))
-        self.set_font("Helvetica", "B", 10.5)
         self.set_xy(119, ty)
         self.cell(RIGHT - 122, 10, _safe(bar_value), align="R")
         ty += 10
@@ -300,25 +340,26 @@ class _Doc(FPDF):
         ly = y
         for heading, text in notes:
             self.set_xy(LEFT, ly)
-            self.set_font("Helvetica", "B", 9)
+            self.set_font(FONT, "B", BODY)
             self.set_text_color(*NAVY)
             self.cell(92, 5, _safe(heading.upper()))
             self.set_xy(LEFT, ly + 5)
-            self.set_font("Helvetica", "", 8.8)
+            self.set_font(FONT, "", BODY)
             self.set_text_color(*GREY)
-            self.multi_cell(92, 4.3, _safe(text))
+            self.multi_cell(92, NOTE_LH, _safe(text), align="L")
             ly = self.get_y() + 2.5
+        self.notes_end = ly
         self.set_y(max(ly, ty) + 3)
 
     def closing(self, heading: str, text: str):
         if self.get_y() > BOTTOM - 14:
             self.add_page()
-        self.set_font("Helvetica", "B", 9)
+        self.set_font(FONT, "B", BODY)
         self.set_text_color(*NAVY)
         self.cell(0, 5, _safe(heading.upper()), new_x="LMARGIN", new_y="NEXT")
-        self.set_font("Helvetica", "", 8.8)
+        self.set_font(FONT, "", BODY)
         self.set_text_color(*GREY)
-        self.multi_cell(0, 4.4, _safe(text), new_x="LMARGIN", new_y="NEXT")
+        self.multi_cell(0, NOTE_LH, _safe(text), align="L", new_x="LMARGIN", new_y="NEXT")
         self.ln(2)
 
     def row(self, label: str, value: str, bold: bool = False):
@@ -328,10 +369,10 @@ class _Doc(FPDF):
         self.set_font("Helvetica", "B" if bold else "", 9.5)
         self.multi_cell(0, 6.5, _safe(value), new_x="LMARGIN", new_y="NEXT")
 
-    def para(self, text: str, size: float = 9.5):
-        self.set_font("Helvetica", "", size)
+    def para(self, text: str):
+        self.set_font(FONT, "", BODY)
         self.set_text_color(*GREY)
-        self.multi_cell(0, 5, _safe(text), new_x="LMARGIN", new_y="NEXT")
+        self.multi_cell(0, 5, _safe(text), align="L", new_x="LMARGIN", new_y="NEXT")
         self.ln(2)
 
     def signature_block(self, label: str, on: date | None = None, at: tuple[float, float] | None = None):
@@ -348,7 +389,7 @@ class _Doc(FPDF):
             if self.get_y() > BOTTOM - 40:
                 self.add_page()
             self.ln(3)
-        self.set_font("Helvetica", "B", 9)
+        self.set_font(FONT, "B", BODY)
         self.set_text_color(*NAVY)
         self.set_x(x)
         self.cell(0, 5, _safe(label.upper()), new_x="LMARGIN", new_y="NEXT")
@@ -358,7 +399,7 @@ class _Doc(FPDF):
         if image:
             self.image(io.BytesIO(image), x=x, y=top + 1, h=16)
         else:
-            self.set_font("Helvetica", "I", 8)
+            self.set_font(FONT, "I", BODY)
             self.set_text_color(*RED)
             self.set_xy(x, top + 8)
             self.cell(0, 5, "Signature not configured")
@@ -366,7 +407,7 @@ class _Doc(FPDF):
         self.set_line_width(0.3)
         self.line(x, top + 19, x + 70, top + 19)
         self.set_y(top + 20)
-        self.set_font("Helvetica", "", 9)
+        self.set_font(FONT, "", BODY)
         self.set_text_color(*NAVY)
         name = s.signatory_name or "Authorised signatory"
         lines = [f"{name}, {s.signatory_title}", f"For and on behalf of {s.company_legal_name}"]
@@ -374,46 +415,78 @@ class _Doc(FPDF):
             lines.append(f"Date: {_d(on)}")
         for line in lines:
             self.set_x(x)
-            self.cell(0, 4.6, _safe(line), new_x="LMARGIN", new_y="NEXT")
+            self.cell(0, 4.8, _safe(line), new_x="LMARGIN", new_y="NEXT")
         self.ln(2)
         if at:
             self.set_y(max(self.get_y(), below))
 
-    def client_acceptance_beside(self, label: str, text: str, top: float):
+    def client_acceptance_beside(self, label: str, text: str, top: float, x: float = 110, end: float = RIGHT):
         """The client's sign-off lines in the right half, level with the company signature at `top`."""
-        x = 110
         self.set_xy(x, top - 5)
-        self.set_font("Helvetica", "B", 9)
+        self.set_font(FONT, "B", BODY)
         self.set_text_color(*NAVY)
-        self.cell(RIGHT - x, 5, _safe(label.upper()))
+        self.cell(end - x, 5, _safe(label.upper()))
         self.set_xy(x, top)
-        self.set_font("Helvetica", "", 8.8)
+        self.set_font(FONT, "I", BODY)
         self.set_text_color(*GREY)
-        self.cell(RIGHT - x, 4.6, _safe(text))
+        self.cell(end - x, 4.8, _safe(text))
         self.set_draw_color(*GREY)
         self.set_line_width(0.2)
-        self.set_font("Helvetica", "", 9)
+        field_w = self.width_of("Signature") + 3
+        self.set_font(FONT, "", BODY)
         self.set_text_color(*NAVY)
         for i, field in enumerate(("Name", "Signature", "Date")):
             y = top + 11 + i * 7
-            self.set_xy(x, y - 4.6)
-            self.cell(20, 4.6, field)
-            self.line(x + 20, y, RIGHT, y)
+            self.set_xy(x, y - 4.8)
+            self.cell(field_w, 4.8, field)
+            self.line(x + field_w, y, end, y)
+
+    def payment_methods(self, chosen: str | None, reference: str, paid_on: str):
+        """Payment details with one checkbox per method; the method used is ticked (template review)."""
+        if self.get_y() + 26 > BOTTOM:
+            self.add_page()
+        self.section_label("Payment details")
+        y = self.get_y() + 1
+        self.set_fill_color(*LIGHT)
+        self.rect(LEFT, y, WIDTH, 16, style="F")
+        self.set_font(FONT, "", BODY)
+        self.set_text_color(*NAVY)
+        self.set_xy(LEFT + 5, y + 2.6)
+        self.cell(self.width_of("Payment method:"), 5.4, "Payment method:")
+        x = LEFT + 8 + self.width_of("Payment method:")
+        for key, label in [*_METHODS.items(), ("other", "Other")]:
+            ticked = key == chosen or (key == "other" and chosen not in _METHODS)
+            self.set_draw_color(*NAVY)
+            self.set_line_width(0.3)
+            self.rect(x, y + 3.6, 3.4, 3.4)
+            if ticked:
+                self.set_line_width(0.5)
+                self.line(x + 0.7, y + 5.4, x + 1.5, y + 6.3)
+                self.line(x + 1.5, y + 6.3, x + 2.9, y + 4.1)
+            self.set_font(FONT, "B" if ticked else "", BODY)
+            self.set_text_color(*NAVY)
+            self.set_xy(x + 5, y + 2.6)
+            self.cell(self.width_of(label, "B"), 5.4, label)
+            x += 5 + self.width_of(label, "B") + 7
+        self.set_font(FONT, "", BODY)
+        self.set_xy(LEFT + 5, y + 8.6)
+        self.cell(WIDTH - 10, 5.4, _safe(f"Payment reference: {reference}     Date paid: {paid_on}"))
+        self.set_y(y + 16 + 4)
 
     def blank_signature_block(self, label: str, text: str = ""):
         """Empty lines for the client to sign, e.g. to accept a quotation."""
         if self.get_y() > BOTTOM - 26:
             self.add_page()
         self.ln(4)
-        self.set_font("Helvetica", "B", 9)
+        self.set_font(FONT, "B", BODY)
         self.set_text_color(*NAVY)
         self.cell(0, 5, _safe(label.upper()), new_x="LMARGIN", new_y="NEXT")
         if text:
-            self.set_font("Helvetica", "", 8.8)
+            self.set_font(FONT, "I", BODY)
             self.set_text_color(*GREY)
-            self.cell(0, 4.6, _safe(text), new_x="LMARGIN", new_y="NEXT")
+            self.cell(0, 4.8, _safe(text), new_x="LMARGIN", new_y="NEXT")
         self.ln(9)
-        self.set_font("Helvetica", "", 9)
+        self.set_font(FONT, "", BODY)
         self.set_text_color(*NAVY)
         self.set_draw_color(*GREY)
         self.set_line_width(0.2)
@@ -426,20 +499,14 @@ class _Doc(FPDF):
 
 
 def _vat_totals(subtotal: int, vat: int, vat_rate_bp: int) -> list[tuple[str, str]]:
-    """Every quotation and invoice shows the amount excluding VAT, the VAT and the amount including VAT.
+    """Every quotation and invoice shows Subtotal, then VAT, then Total (template review, 30 Nov 2026).
 
     Until the company is a registered VAT vendor the VAT line is 0% and says so (company standard SP/CORP/2026/008)."""
     if vat_rate_bp:
-        return [
-            ("Total excl. VAT", format_zar(subtotal)),
-            (f"VAT at {format_bp(vat_rate_bp)}", format_zar(vat)),
-            ("Total incl. VAT", format_zar(subtotal + vat)),
-        ]
-    return [
-        ("Amount excl. VAT", format_zar(subtotal)),
-        ("VAT 0% (not registered)", format_zar(0)),
-        ("Amount incl. VAT", format_zar(subtotal)),
-    ]
+        vat_line = (f"VAT at {format_bp(vat_rate_bp)}", format_zar(vat))
+    else:
+        vat_line = ("VAT (0%, not registered)", format_zar(0))
+    return [("Subtotal (excl. VAT)", format_zar(subtotal)), vat_line, ("Total (incl. VAT)", format_zar(subtotal + vat))]
 
 
 def _queries(s: Settings, what: str) -> str:
@@ -471,7 +538,7 @@ def quotation_pdf(q, *, draft: bool, company: Settings | None = None) -> bytes:
     vat_text = (
         f"Prices include VAT at {format_bp(q.vat_rate_bp)}."
         if q.vat_rate_bp
-        else f"{s.company_legal_name} is not a registered VAT vendor, so no VAT is charged (VAT 0%)."
+        else f"{s.company_legal_name} is not registered for VAT, so no VAT is charged (VAT 0%)."
     )
     notes = [
         (
@@ -509,7 +576,7 @@ def invoice_pdf(inv, *, draft: bool, company: Settings | None = None) -> bytes:
     ]
     if inv.quotation and inv.quotation.number:
         meta.append(("Quotation ref", inv.quotation.number))
-    meta.append(("For", _short(inv.title)))
+    meta.append(("For", _short(inv.title, 34)))
     doc.title_block(meta)
     doc.parties("From", doc.from_lines(), "Bill to", doc.client_lines(inv.client))
     if s.bank_configured:
@@ -536,11 +603,7 @@ def invoice_pdf(inv, *, draft: bool, company: Settings | None = None) -> bytes:
             "Payment terms",
             f"Payment is due within {s.invoice_due_days} days of the invoice date. Please use the invoice number as your "
             f"payment reference and email proof of payment to {s.company_email or 'us'}."
-            + (
-                ""
-                if inv.vat_rate_bp
-                else f" {s.company_legal_name} is not a registered VAT vendor, so no VAT is charged (VAT 0%)."
-            ),
+            + ("" if inv.vat_rate_bp else f" {s.company_legal_name} is not registered for VAT, so no VAT is charged (VAT 0%)."),
         ),
         (
             "Ownership",
@@ -561,7 +624,7 @@ PREVIEW_MARK = "PREVIEW - NOT ISSUED"
 def _preview_footer(doc: "_Doc") -> None:
     """Previews are never signed: the signature and the number are added only when the document is issued."""
     doc.ln(2)
-    doc.para("Preview only. The number, date and signature are added when it is issued.", size=9)
+    doc.para("Preview only. The number, date and signature are added when it is issued.")
 
 
 _METHODS = {"eft": "EFT", "cash": "Cash", "card": "Card"}
@@ -576,13 +639,7 @@ def receipt_pdf(receipt, invoice, *, company: Settings | None = None, preview: b
         [("Receipt No", receipt.number), ("Date received", _d(receipt.received_on)), ("Invoice paid", invoice.number or "-")]
     )
     doc.parties("From", doc.from_lines(), "Received from", doc.client_lines(invoice.client))
-    doc.box(
-        "Payment details",
-        [
-            f"Payment method: {_METHODS.get(receipt.method, 'Other')}     Payment reference: {receipt.reference}     "
-            f"Date paid: {_d(receipt.received_on)}"
-        ],
-    )
+    doc.payment_methods(receipt.method, receipt.reference, _d(receipt.received_on))
     doc.table_rows(
         ["#", "Payment for", "Reference", "Amount"],
         [["1", f"{invoice.number} - {invoice.title}", receipt.reference, format_zar(receipt.amount_cents)]],
@@ -701,15 +758,30 @@ def _statement_bottom(doc: _Doc, *, due: str, paid_at: str | None, eft_reference
         notes
         + [
             (
-                "Tax",
-                "You are engaged as an independent contractor and are responsible for declaring this income to SARS.",
+                "Tax and queries",
+                "You are engaged as an independent contractor and declare this income to SARS yourself. Please raise "
+                f"any query about this statement within 14 days by email to {s.company_email or 'us'}.",
             ),
-            ("Queries", f"Please raise any query about this statement within 14 days by email to {s.company_email or 'us'}."),
         ],
         [("Due date", due), ("Date paid", paid_at or "Not yet paid"), ("EFT reference", _short(eft_reference or "-", 16))],
         "AMOUNT PAID (ZAR)" if paid_at else "AMOUNT DUE (ZAR)",
         format_zar(amount_cents),
     )
+
+
+def _sign_off(doc: _Doc, issued_on: date | None) -> None:
+    """The company signs on the left; the contractor confirms receipt on the right (template review)."""
+    text = "I confirm that I received this statement."
+    # Company signature under the amount bar on the right; the contractor's lines under the notes on the left.
+    if doc.bar_end + 6 + 40 <= BOTTOM and doc.notes_end + 32 <= BOTTOM:
+        doc.signature_block("Issued by", issued_on, at=(118, doc.bar_end + 6))
+        doc.client_acceptance_beside("Contractor", text, doc.notes_end + 6, x=LEFT, end=108)
+        doc.set_y(max(doc.get_y(), doc.notes_end + 32))
+        return
+    if doc.get_y() > BOTTOM - 40:
+        doc.add_page()
+    doc.signature_block("Issued by", issued_on)
+    doc.client_acceptance_beside("Contractor", text, doc.last_signature_top)
 
 
 def payout_statement_pdf(
@@ -779,14 +851,12 @@ def payout_statement_pdf(
         notes=[
             (
                 "Notes",
-                "Calculated in line with the Independent Contractor Agreement. Costs are set against the earliest "
-                "instalments, and each client payment pays out the amount newly earned since earlier payments. No payout "
-                f"is due on amounts not yet received from the client. Payouts are due {get_settings().payout_delay_days} "
-                "days after the client payment is received.",
+                "Costs come off the earliest instalments. No payout is due on money not yet received from the client; "
+                f"payouts are due {get_settings().payout_delay_days} days after the client pays.",
             )
         ],
     )
-    doc.signature_block("Issued by", issued_on, at=(118, doc.bar_end + 8))
+    _sign_off(doc, issued_on)
     return bytes(doc.output())
 
 
@@ -830,5 +900,5 @@ def task_fee_statement_pdf(
             )
         ],
     )
-    doc.signature_block("Issued by", issued_on, at=(118, doc.bar_end + 8))
+    _sign_off(doc, issued_on)
     return bytes(doc.output())

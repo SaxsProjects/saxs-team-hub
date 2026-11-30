@@ -4,6 +4,18 @@ All notable changes to the SaxsProjects Team Hub. Versions follow [Semantic Vers
 MAJOR for changes that break how people or data work, MINOR for new features, PATCH for fixes.
 Each release is tagged `vX.Y.Z` and published on GitHub Releases with its packages.
 
+## [Unreleased]
+
+### Changed
+- Issued documents follow the template review of 30 Nov 2026: one font and one text size throughout; numbers and
+  dates in aligned label / value columns; totals in the order Subtotal, VAT, Total; "not registered for VAT"
+  wording; receipts show a checkbox for each payment method with the one used ticked; payout and task fee
+  statements carry a contractor sign-off beside the company signature and stay on one page.
+- The blank form templates (letterhead, quotation, invoice, tax invoice, receipt, credit note, statement, payout
+  statement, purchase order, handover) are now drawn by `backend/scripts/build_blank_templates.py` with the same
+  layout code as the issued documents, so a layout change updates both. Company details come from settings, never
+  from the repository.
+
 ## [2.5.0] - 2026-11-29
 
 ### Added

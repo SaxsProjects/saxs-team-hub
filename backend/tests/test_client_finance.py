@@ -165,7 +165,7 @@ def test_finance_report_and_monthly_email(client, admin):
 def test_documents_show_amounts_excluding_and_including_vat(client, admin):
     inv = standalone_invoice(client, admin, cents=120_000)
     text = pdf_text(client.get(f"/api/invoices/{inv['id']}/pdf", headers=admin).content)
-    for label in ("Amount excl. VAT", "VAT 0% (not registered)", "Amount incl. VAT", "not a registered VAT vendor"):
+    for label in ("Subtotal (excl. VAT)", "VAT (0%, not registered)", "Total (incl. VAT)", "not registered for VAT"):
         assert label in text, label
 
 
