@@ -107,3 +107,8 @@ export function parseRands(text: string): number | null {
 export function centsToInput(cents: number): string {
   return (cents / 100).toFixed(2);
 }
+
+/** A Task Order fee, or "Volunteer" when the task carries no fee. */
+export function feeLabel(cents: number): string {
+  return cents ? rands(cents) : "Volunteer";
+}

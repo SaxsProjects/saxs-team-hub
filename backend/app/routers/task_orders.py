@@ -40,6 +40,10 @@ from .projects import ELIGIBLE_STAGES, next_statement_number
 router = APIRouter(prefix="/api", tags=["task orders"])
 
 
+def fee_text(fee_cents: int) -> str:
+    return f"for {format_zar(fee_cents)}" if fee_cents else "volunteer, no fee"
+
+
 def task_order_out(order: TaskOrder) -> TaskOrderOut:
     out = TaskOrderOut.model_validate(order)
     out.review_overdue = order.status == "submitted" and order.review_due_on is not None and order.review_due_on < today_local()
@@ -101,7 +105,7 @@ def create_task_order(body: TaskOrderIn, db: Session = Depends(get_db), admin: U
         person,
         "task_orders",
         f"New task offered: {order.number}",
-        f"{order.title} for {format_zar(order.fee_cents)}, due {order.due_on:%d %b %Y}. Confirm or decline it.",
+        f"{order.title} ({fee_text(order.fee_cents)}), due {order.due_on:%d %b %Y}. Confirm or decline it.",
         "/my/task-orders",
     )
     db.commit()
@@ -195,6 +199,26 @@ def accept_task_order(order_id: int, body: TaskOrderAccept, db: Session = Depend
     order.status = "accepted"
     order.accepted_on = accepted_on
     order.review_note = body.note.strip() if body.note else order.review_note
+    if not order.fee_cents:
+        # A volunteer task: thanked and recorded, with no payout or statement.
+        audit(
+            db,
+            admin.email,
+            "task_order.accept",
+            "task_order",
+            order.id,
+            after={"accepted_on": str(accepted_on), "volunteer": True},
+        )
+        notify_person(
+            db,
+            order.person,
+            "task_orders",
+            f"Task accepted: {order.number}",
+            f"Thank you. {order.title} is complete. This was a volunteer task, so there is no fee.",
+            "/my/task-orders",
+        )
+        db.commit()
+        return TaskOrderAcceptedOut(task_order=task_order_out(order), payout=None)
     payout = Payout(
         kind="task_fee",
         person_id=order.person_id,

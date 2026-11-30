@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { api, post } from "../../api/client";
 import type { FounderTaskOrder, TaskOrderStatus } from "../../api/types";
 import { Dialog, Done, EmptyRow, ErrorNote, Field, FormError, LoadingRow, PageHead, Pager, RowButton, StatCard, Tabs, paginate, useSelectedFromUrl } from "../../components/ui";
-import { fullDay, parseRands, plural, rands, shortDay, todaySA } from "../../lib/format";
+import { feeLabel, fullDay, parseRands, plural, shortDay, todaySA } from "../../lib/format";
 import { WORKING_STAGES, usePeople } from "../../lib/people";
 import "../overview.css";
 import "../pages.css";
@@ -108,7 +108,7 @@ export function TaskOrders() {
                         <p className="row-title">{t.title}</p>
                       </td>
                       <td className="hide-sm">{people.nameOf(t.person_id)}</td>
-                      <td className="num cell-main">{rands(t.fee_cents)}</td>
+                      <td className="num cell-main">{feeLabel(t.fee_cents)}</td>
                       <td>
                         <span className={`chip ${STATUS[t.status].cls}`}>{STATUS[t.status].label}</span>
                       </td>
@@ -161,7 +161,7 @@ function ReviewPanel({ order: t, person, onDone }: { order: FounderTaskOrder; pe
   const [error, setError] = useState<unknown>(null);
   const accept = useMutation({
     mutationFn: () => post(`/api/task-orders/${t.id}/accept`, { note: feedback.trim() || null }),
-    onSuccess: () => onDone(`${t.number} accepted. The fee is on the payouts list.`),
+    onSuccess: () => onDone(t.fee_cents ? `${t.number} accepted. The fee is on the payouts list.` : `${t.number} accepted. It was a volunteer task, so there is no fee.`),
     onError: setError,
   });
   const changes = useMutation({
@@ -204,7 +204,7 @@ function ReviewPanel({ order: t, person, onDone }: { order: FounderTaskOrder; pe
         <dl className="kv" style={{ marginTop: 16 }}>
           <div>
             <dt>Fee</dt>
-            <dd style={{ fontSize: 15 }}>{rands(t.fee_cents)}</dd>
+            <dd style={{ fontSize: 15 }}>{feeLabel(t.fee_cents)}</dd>
           </div>
           {t.review_due_on && t.status === "submitted" && (
             <div>
@@ -285,6 +285,7 @@ function ReviewPanel({ order: t, person, onDone }: { order: FounderTaskOrder; pe
 
 function NewTaskOrder({ people, onClose, onCreated }: { people: { id: number; full_name: string }[]; onClose: () => void; onCreated: (t: FounderTaskOrder) => void }) {
   const [f, setF] = useState({ person_id: "", title: "", deliverable: "", fee: "", due_on: "" });
+  const [volunteer, setVolunteer] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const create = useMutation({
     mutationFn: (body: object) => post<FounderTaskOrder>("/api/task-orders", body),
@@ -295,10 +296,10 @@ function NewTaskOrder({ people, onClose, onCreated }: { people: { id: number; fu
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const fee = parseRands(f.fee);
+    const fee = volunteer ? 0 : parseRands(f.fee);
     if (!f.person_id) return setError("Choose who the Task Order is for.");
     if (f.title.trim().length < 3 || f.deliverable.trim().length < 3) return setError("Add a title and describe the deliverable.");
-    if (!fee) return setError("Enter the fee in rand, for example 450.");
+    if (!volunteer && !fee) return setError("Enter the fee in rand, for example 450, or tick Volunteer task.");
     if (!f.due_on || f.due_on < todaySA()) return setError("Choose a due date from today onwards.");
     setError(null);
     create.mutate({ person_id: Number(f.person_id), title: f.title.trim(), deliverable: f.deliverable.trim(), fee_cents: fee, due_on: f.due_on });
@@ -324,13 +325,17 @@ function NewTaskOrder({ people, onClose, onCreated }: { people: { id: number; fu
           <textarea id="to-deliverable" className="input textarea" value={f.deliverable} maxLength={5000} onChange={set("deliverable")} />
         </Field>
         <div className="form-row" style={{ gap: 14 }}>
-          <Field id="to-fee" label="Fee (R)" hint="Usually R150–R500">
-            <input id="to-fee" className="input" inputMode="decimal" placeholder="450.00" value={f.fee} onChange={set("fee")} />
+          <Field id="to-fee" label="Fee (R)" hint={volunteer ? "No fee: a volunteer task" : "Usually R150–R500"}>
+            <input id="to-fee" className="input" inputMode="decimal" placeholder="450.00" value={volunteer ? "" : f.fee} disabled={volunteer} onChange={set("fee")} />
           </Field>
           <Field id="to-due" label="Due date">
             <input id="to-due" className="input" type="date" min={todaySA()} value={f.due_on} onChange={set("due_on")} />
           </Field>
         </div>
+        <label className="check" htmlFor="to-volunteer" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <input id="to-volunteer" name="volunteer" type="checkbox" checked={volunteer} onChange={(e) => setVolunteer(e.target.checked)} />
+          Volunteer task (no fee, no payout)
+        </label>
         <FormError error={error} />
         <div className="form-actions">
           <button type="button" className="btn btn-secondary" onClick={onClose}>

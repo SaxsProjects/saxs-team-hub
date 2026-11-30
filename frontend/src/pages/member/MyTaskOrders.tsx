@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { api, post } from "../../api/client";
 import type { TaskOrder, TaskOrderStatus } from "../../api/types";
 import { Dialog, ErrorNote, PageHead, Skeleton, Tabs } from "../../components/ui";
-import { fullDay, rands, shortDate } from "../../lib/format";
+import { feeLabel, fullDay, shortDate } from "../../lib/format";
 import "../overview.css";
 import "../pages.css";
 
@@ -138,7 +138,7 @@ export function MyTaskOrders() {
                           <p className="row-sub num">{t.number}</p>
                           <span className={`chip ${chip.cls} row-chip`}>{t.status === "proposed" ? "Awaiting confirmation" : chip.label}</span>
                         </td>
-                        <td className="num cell-main">{rands(t.fee_cents)}</td>
+                        <td className="num cell-main">{feeLabel(t.fee_cents)}</td>
                         <td className="hide-sm">{shortDate(t.due_on)}</td>
                       </tr>
                     );
@@ -204,9 +204,9 @@ export function MyTaskOrders() {
               <span className={`chip ${TASK_STATUS[selected.status].cls}`}>{TASK_STATUS[selected.status].label}</span>
             </div>
             <h3 className="detail-title">{selected.title}</h3>
-            <p className="detail-amount num">{rands(selected.fee_cents)}</p>
+            <p className="detail-amount num">{feeLabel(selected.fee_cents)}</p>
             <p className="detail-note">
-              {FEE_TERMS[selected.fee_terms] ?? "Fixed fee"} · Due {fullDay(selected.due_on)}
+              {selected.fee_cents ? (FEE_TERMS[selected.fee_terms] ?? "Fixed fee") : "Volunteer task, no fee"} · Due {fullDay(selected.due_on)}
             </p>
             <hr className="divider" />
             <div className="detail-section">
@@ -225,7 +225,7 @@ export function MyTaskOrders() {
                 {selected.status === "submitted" && selected.review_due_on
                   ? `Submitted. The review is due by ${fullDay(selected.review_due_on)}.`
                   : selected.status === "accepted" && selected.accepted_on
-                    ? `Accepted on ${fullDay(selected.accepted_on)}. The fee is on your payouts.`
+                    ? `Accepted on ${fullDay(selected.accepted_on)}.${selected.fee_cents ? " The fee is on your payouts." : " Thank you for volunteering."}`
                     : "Share a link to the finished work and a short note when it’s ready."}
               </p>
             </div>

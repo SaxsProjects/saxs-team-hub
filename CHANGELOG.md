@@ -6,6 +6,10 @@ Each release is tagged `vX.Y.Z` and published on GitHub Releases with its packag
 
 ## [Unreleased]
 
+### Added
+- Volunteer tasks. A Task Order can carry no fee (tick "Volunteer task"): it is confirmed, submitted and accepted
+  like any task, shows as "Volunteer", and creates no payout or statement. Fees still can never be negative.
+
 ### Changed
 - Issued documents follow the template review of 30 Nov 2026: one font and one text size throughout; numbers and
   dates in aligned label / value columns; totals in the order Subtotal, VAT, Total; "not registered for VAT"

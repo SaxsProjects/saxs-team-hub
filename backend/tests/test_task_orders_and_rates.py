@@ -412,3 +412,22 @@ def test_request_payment(client, admin, team):
     client.post(f"/api/payouts/{payout['id']}/paid", headers=admin, json={"eft_reference": "CAP-9"})
     assert client.post(url, headers=member).status_code == 409
     assert client.get("/api/payouts?requested=true", headers=admin).json() == []
+
+
+def test_volunteer_task_has_no_fee_and_no_payout(client, admin, team):
+    person, member = team
+    order = create_order(client, admin, person["id"], fee_cents=0, title="Prepare the attorney scoping pack")
+    assert order["fee_cents"] == 0
+    oid = order["id"]
+    assert client.post(f"/api/me/task-orders/{oid}/confirm", headers=member).json()["status"] == "confirmed"
+    client.post(f"/api/me/task-orders/{oid}/submit", headers=member, json={"note": "Drafts are in the shared folder"})
+    r = client.post(f"/api/task-orders/{oid}/accept", headers=admin, json={})
+    assert r.status_code == 200, r.text
+    assert r.json()["payout"] is None and r.json()["task_order"]["status"] == "accepted"
+    assert client.get("/api/me/payouts", headers=member).json() == []
+
+
+def test_task_fee_can_never_be_negative(client, admin, team):
+    person, _ = team
+    body = {"person_id": person["id"], "title": "Test", "deliverable": "Test", "fee_cents": -1, "due_on": "2099-01-31"}
+    assert client.post("/api/task-orders", headers=admin, json=body).status_code == 422

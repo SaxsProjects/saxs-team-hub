@@ -8,7 +8,7 @@ import { AssistantPanel } from "../components/Assistant";
 import { RoleCard, RoleChip, ToolkitPanel } from "../components/RoleToolkit";
 import { BusinessNumbersPanel, TeamOnboardingPanel } from "../components/TeamViews";
 import { ErrorNote, Skeleton, StatCard } from "../components/ui";
-import { firstName, greeting, longDate, percent, rands, shortDate } from "../lib/format";
+import { feeLabel, firstName, greeting, longDate, percent, rands, shortDate } from "../lib/format";
 import "./overview.css";
 
 const TASK_CHIP: Partial<Record<TaskOrder["status"], { label: string; cls: string }>> = {
@@ -184,7 +184,7 @@ export function MyWorkspace() {
                   <div className="task-text">
                     <p className="task-title">{t.title}</p>
                     <p className="task-meta num">
-                      {t.number} · {rands(t.fee_cents)} · Due {shortDate(t.due_on)}
+                      {t.number} · {feeLabel(t.fee_cents)} · Due {shortDate(t.due_on)}
                     </p>
                   </div>
                   <span className={`chip ${chip.cls}`}>{chip.label}</span>
