@@ -430,7 +430,7 @@ class TaskOrder(Base):
 
     person: Mapped[Person] = relationship()
 
-    __table_args__ = (CheckConstraint("fee_cents > 0", name="ck_task_order_fee"),)
+    __table_args__ = (CheckConstraint("fee_cents >= 0", name="ck_task_order_fee"),)
 
 
 class Payout(Base):

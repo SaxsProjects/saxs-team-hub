@@ -414,15 +414,15 @@ class TaskOrderIn(BaseModel):
     person_id: int
     title: str = Field(min_length=3, max_length=200)
     deliverable: str = Field(min_length=3, max_length=5000)
-    # Indicative fees are R150-R500; the cap only catches typing mistakes (R10,000).
-    fee_cents: int = Field(gt=0, le=1_000_000)
+    # Indicative fees are R150-R500; the cap only catches typing mistakes (R10,000). 0 = a volunteer task (no fee).
+    fee_cents: int = Field(ge=0, le=1_000_000)
     due_on: date
 
 
 class TaskOrderUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=3, max_length=200)
     deliverable: str | None = Field(default=None, min_length=3, max_length=5000)
-    fee_cents: int | None = Field(default=None, gt=0, le=1_000_000)
+    fee_cents: int | None = Field(default=None, ge=0, le=1_000_000)
     due_on: date | None = None
 
 
@@ -462,4 +462,4 @@ class TaskOrderOut(ORM):
 
 class TaskOrderAcceptedOut(BaseModel):
     task_order: TaskOrderOut
-    payout: PayoutOut
+    payout: PayoutOut | None = None  # none for a volunteer task
