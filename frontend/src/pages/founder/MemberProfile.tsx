@@ -46,7 +46,14 @@ export function MemberProfile() {
   const qc = useQueryClient();
   const person = useQuery({ queryKey: ["person", id], queryFn: () => api<Person>(`/api/people/${id}`) });
   const items = useQuery({ queryKey: ["person", id, "onboarding"], queryFn: () => api<OnboardingItem[]>(`/api/people/${id}/onboarding`) });
-  const bank = useQuery({ queryKey: ["person", id, "banking"], queryFn: () => maybe<MaskedBanking>(`/api/people/${id}/sensitive`) });
+  // Only ask for banking details when the profile says some were captured: asking otherwise
+  // always 404s, which the page handles but the browser still logs as a failed request.
+  const hasBank = person.data?.has_sensitive_details;
+  const bank = useQuery({
+    queryKey: ["person", id, "banking", hasBank],
+    queryFn: () => (hasBank ? maybe<MaskedBanking>(`/api/people/${id}/sensitive`) : Promise.resolve(null)),
+    enabled: hasBank !== undefined,
+  });
   const rates = useQuery({ queryKey: ["person", id, "rates"], queryFn: () => api<RatePeriod[]>(`/api/people/${id}/rates`) });
   const docs = useQuery({ queryKey: ["person", id, "documents"], queryFn: () => api<DocumentInfo[]>(`/api/people/${id}/documents`) });
   const payouts = useQuery({ queryKey: ["payouts"], queryFn: () => api<Payout[]>("/api/payouts") });
