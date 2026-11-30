@@ -49,7 +49,7 @@ def test_issue_needs_prices_then_numbers_and_converts_to_a_quotation(client, adm
     issued = client.post(f"/api/proposals/{p['id']}/issue", headers=admin).json()
     assert issued["number"] == "SP-PRO-0001" and issued["status"] == "issued" and issued["pdf_sha256"]
     text = pdf_text(client.get(f"/api/proposals/{p['id']}/pdf", headers=admin).content)
-    assert "SP-PRO-0001" in text and "Amount excl. VAT" in text and "R6,500.00" in text
+    assert "SP-PRO-0001" in text and "Subtotal (excl. VAT)" in text and "R6,500.00" in text
 
     assert client.patch(f"/api/proposals/{p['id']}", headers=admin, json={"title": "Changed"}).status_code == 409
     assert client.delete(f"/api/proposals/{p['id']}", headers=admin).status_code == 409

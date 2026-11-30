@@ -173,7 +173,7 @@ def proposal_pdf(p, *, draft: bool, company: Settings | None = None) -> bytes:
         vat_text = (
             f"Prices include VAT at {format_bp(p.vat_rate_bp)}."
             if p.vat_rate_bp
-            else f"{s.company_legal_name} is not a registered VAT vendor, so no VAT is charged (VAT 0%)."
+            else f"{s.company_legal_name} is not registered for VAT, so no VAT is charged (VAT 0%)."
         )
         doc.bottom(
             [

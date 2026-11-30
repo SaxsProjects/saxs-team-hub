@@ -95,7 +95,7 @@ def statement_of_account_pdf(
     if overdue:
         notes.append(("Overdue", f"{format_zar(overdue)} of this balance is past its due date. Please settle it promptly."))
     if not s.vat_registered:
-        notes.append(("VAT", f"{s.company_legal_name} is not a registered VAT vendor, so no VAT is charged (VAT 0%)."))
+        notes.append(("VAT", f"{s.company_legal_name} is not registered for VAT, so no VAT is charged (VAT 0%)."))
     doc.bottom(
         notes,
         [("Total invoiced (open)", format_zar(sum(i.total_cents for i in invoices)))],

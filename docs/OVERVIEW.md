@@ -123,7 +123,8 @@ backend/
     jobs.py          daily jobs
     routers/         auth, people, offers, pages (public HTML), projects, task_orders, finance, me, overview
   alembic/versions/  migrations (batch mode; Postgres-only bits guarded by dialect)
-  scripts/           neon_setup.py, check_db_guards.py, backup.py, local_backup.ps1
+  scripts/           neon_setup.py, check_db_guards.py, backup.py, local_backup.ps1,
+                     build_blank_templates.py (blank form PDFs drawn with pdf.py's layout)
   tests/             pytest; conftest fixtures: client, admin, sent_offer, team
 docs/                OVERVIEW.md (this), backend.md, deploy.md, backend-plan.md
 .github/workflows/   ci.yml, daily-jobs.yml, backup.yml
