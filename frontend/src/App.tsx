@@ -13,6 +13,7 @@ import { MyTaskOrders } from "./pages/member/MyTaskOrders";
 import { Onboarding } from "./pages/member/Onboarding";
 import { ToolkitPage } from "./components/RoleToolkit";
 import { SignIn } from "./pages/SignIn";
+import { NotFound } from "./pages/NotFound";
 
 // Founder-only screens load on demand, so team members never download them.
 const AuditHistory = lazy(() =>
@@ -89,7 +90,7 @@ export function App() {
           <Route path="/my/onboarding" element={<Onboarding />} />
           {me.role_key && me.role_key !== "founder_lead_developer" && <Route path="/my/toolkit" element={<ToolkitPage />} />}
           <Route path="/settings" element={<MemberSettings />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </AppShell>
     );
@@ -117,7 +118,7 @@ export function App() {
           <Route path="/certificates" element={<Certificates />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/settings" element={<FounderSettings />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
     </AppShell>
