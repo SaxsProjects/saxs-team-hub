@@ -3,6 +3,7 @@
 .auth-logo { display: flex; align-items: center; gap: 12px; }
 .auth-mark { height: 38px; width: auto; }
 .auth-word { height: 24px; width: auto; }
+.auth-name { font-size: 20px; font-weight: 700; color: var(--navy); }
 .auth-header-tag { font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; margin-right: 140px; }
 .auth-main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 116px 16px 48px; }
 .auth-card { width: 100%; max-width: 518px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 40px 46px 46px; box-shadow: 0 1px 2px rgb(16 30 53 / 0.04); }

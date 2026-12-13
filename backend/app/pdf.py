@@ -70,7 +70,7 @@ def _d(day: date | None) -> str:
 # side, a light-blue box, a navy-headed striped table, notes on the left with the totals and a blue
 # amount bar on the right, and the company line in the footer.
 
-LOGO = Path(__file__).parent / "assets" / "logo-full.png"
+LOGO = Path(__file__).parent / "assets" / "logo-full.png"  # the default; documents use settings.logo_full_file
 # One font and one text size for everything on the page (template review, 30 Nov 2026): BODY for every label,
 # value, note, table cell and signature line; only the title, the company name and the footer differ.
 FONT = "Helvetica"
@@ -105,8 +105,9 @@ class _Doc(FPDF):
                     width = self.get_string_width(self.watermark)
                     self.text(105 - width / 2, 155, _safe(self.watermark))
         s = self.s
-        if LOGO.exists():
-            self.image(str(LOGO), x=LEFT - 2, y=9, h=27)
+        logo = s.logo_full_file  # the business's own logo on a white-label Team Hub
+        if logo.exists():
+            self.image(str(logo), x=LEFT - 2, y=9, h=27)
         else:
             self.set_xy(LEFT, 14)
             self.set_font("Helvetica", "B", 18)

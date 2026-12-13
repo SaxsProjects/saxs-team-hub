@@ -13,11 +13,13 @@ import { FOUNDER_NAV, SETTINGS_ITEM, memberNav, type NavItem } from "./nav";
 import { displayName, roleInfo } from "../lib/roles";
 import markLight from "../assets/logo-mark-light.png";
 import wordLight from "../assets/logo-wordmark-light.png";
+import { useBranding } from "../lib/branding";
 import { APP_VERSION } from "../lib/version";
 import "./AppShell.css";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { me } = useAuth();
+  const brand = useBranding();
   const isAdmin = me?.role === "admin";
   const nav = isAdmin ? FOUNDER_NAV : memberNav(me);
   const roleTitle = roleInfo(me?.role_key)?.title ?? (isAdmin ? "Founder" : "Team member");
@@ -47,10 +49,22 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className={`sidebar${drawerOpen ? " open" : ""}`} aria-label="Main navigation">
         <div className="sidebar-brand">
           <span className="sidebar-logo">
-            <img src={markLight} alt="" className="sidebar-mark" />
-            <img src={wordLight} alt="SaxsProjects" className="sidebar-word" />
+            {brand.logo_mark ? (
+              <>
+                {/* A business's own logo sits on a white tile, so any colours show on the dark menu. */}
+                <span className="sidebar-mark-tile">
+                  <img src={brand.logo_mark} alt="" className="sidebar-mark" />
+                </span>
+                <span className="sidebar-name">{brand.company_name}</span>
+              </>
+            ) : (
+              <>
+                <img src={markLight} alt="" className="sidebar-mark" />
+                <img src={wordLight} alt={brand.company_name} className="sidebar-word" />
+              </>
+            )}
           </span>
-          <span className="sidebar-tag">TEAM HUB</span>
+          <span className="sidebar-tag">{brand.product_name.toUpperCase()}</span>
           <span className="sidebar-accent" aria-hidden="true" />
           <button className="sidebar-close" onClick={() => setDrawerOpen(false)} aria-label="Close menu">
             <X size={20} />
@@ -76,9 +90,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button className="menu-btn" onClick={() => setDrawerOpen(true)} aria-label="Open menu">
             <Menu size={22} />
           </button>
-          <h1 className="topbar-title">{current?.title ?? "Team Hub"}</h1>
+          <h1 className="topbar-title">{current?.title ?? brand.product_name}</h1>
           <GlobalSearch isAdmin={isAdmin} nav={nav} />
-          <a className="topbar-help" href="mailto:admin@saxsprojects.co.za?subject=Team%20Hub%20help">
+          <a className="topbar-help" href={`mailto:${brand.support_email}?subject=${encodeURIComponent(`${brand.product_name} help`)}`}>
             <CircleHelp size={20} strokeWidth={1.75} aria-hidden="true" />
             <span>Help</span>
           </a>

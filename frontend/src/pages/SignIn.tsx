@@ -7,6 +7,7 @@ import { AuthLayout } from "../components/AuthLayout";
 import { greeting } from "../lib/format";
 import { cancelled, unlockName } from "../lib/passkey";
 import { PasswordInput } from "../components/PasswordInput";
+import { useBranding } from "../lib/branding";
 
 /** Phones and the installed apps are personal devices: keep them signed in unless the person says no. */
 function personalDevice(): boolean {
@@ -138,6 +139,7 @@ function Unlock({ device, onOtherAccount }: { device: TrustedDeviceInfo; onOther
 
 /** Sign in, then (for anyone with two-factor on) the "One more step." code screen. */
 function FullSignIn() {
+  const brand = useBranding();
   // Re-checked when the server confirms the sign-out, so the warning only stays if it really failed.
   const pendingSignOut = useSyncExternalStore(onSignOutPendingChange, signOutPending);
   const { signIn } = useAuth();
@@ -228,7 +230,7 @@ function FullSignIn() {
             className="input"
             type="email"
             autoComplete="username"
-            placeholder="you@saxsprojects.co.za"
+            placeholder={`you@${brand.support_email.split("@")[1]}`}
             value={email}
             aria-invalid={!!error}
             onChange={(e) => setEmail(e.target.value)}

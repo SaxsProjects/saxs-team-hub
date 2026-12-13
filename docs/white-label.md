@@ -1,0 +1,51 @@
+# White-label Team Hub
+
+Goal (year plan item 6, April 2027): sell Team Hub to other small businesses with **their** name, colours and logo.
+Offer approved in the Money Engine tracker: **R2,500 setup + R999 a month** per business.
+
+## Model: one Team Hub per business
+
+Every business gets its own copy: its own database, API service and web address. Nothing is shared between
+businesses, so one client can never see another's people, money or documents, and no multi-tenant rewrite is needed.
+
+| Piece | Per business |
+|---|---|
+| Database | A new Postgres database and app role (Neon) |
+| API | A new Render web service from this repository, with that business's environment variables |
+| Web app | A new Vercel project (`rootDirectory=frontend`) with `VITE_API_URL` pointing at that API |
+| Address | e.g. `hub.<their-domain>` and `api.<their-domain>` (same-site, so the sign-in cookie works) |
+
+## Branding settings (done: step 1)
+
+Set on the API service. The web app loads them from `GET /api/public/branding` on every page load and remembers
+the last answer, so it opens in the right colours. PDFs use the same logo.
+
+| Setting | Example | Notes |
+|---|---|---|
+| `COMPANY_NAME` | `Acme Salon` | Shown next to the logo |
+| `COMPANY_LEGAL_NAME` | `Acme Salon (Pty) Ltd` | Footer of the sign-in page, documents |
+| `PRODUCT_NAME` | `Team Hub` | Can be renamed, e.g. `Staff Portal` |
+| `BRAND_PRIMARY` / `BRAND_PRIMARY_HOVER` | `#AA3366` / `#882255` | Hex only (`#RRGGBB`); anything else stops the server starting |
+| `BRAND_NAVY` | `#222222` | Menu background and headings |
+| `BRAND_LOGO_FULL_PATH` | `/etc/secrets/logo-full.png` | PNG or JPEG, max 300 KB (Render Secret File) |
+| `BRAND_LOGO_MARK_PATH` | `/etc/secrets/logo-mark.png` | Square symbol; shown on a white tile in the menu |
+| `SUPPORT_EMAIL` | `help@acme.co.za` | The Help link |
+
+Leave them unset for SaxsProjects' own Team Hub. Logos are sent as `data:` images, so no change to the web app's
+content-security policy is needed for a new business. The web app also checks every value (hex colours, PNG/JPEG data only).
+
+The web app's `vercel.json` content-security policy names `https://api.saxsprojects.co.za` in `connect-src` and
+`form-action`: change it to the business's API address in their Vercel project.
+
+## Still to do before the first client (steps 2-4)
+
+2. **General roles.** `backend/app/roles.py` and `frontend/src/lib/roles.ts` describe SaxsProjects' own roles
+   (Founder & Lead Developer, Junior Developer, ...). A business needs its own: e.g. Owner, Manager, Staff, with
+   onboarding checklists they can edit. The founder's display name fallback in `roles.ts` is also SaxsProjects-specific.
+3. **Switch off SaxsProjects-only features** per business with settings: volunteer offers and proposals, payouts and
+   Task Orders, the integration API (SAXI-OS), the Discord webhook, the Role toolkit's SaxsProjects logo downloads and GitHub links.
+4. **Setup script and runbook**: a checklist (or script) that creates the database, Render service and Vercel
+   project, sets the variables above and creates the owner's account; plus a short owner guide.
+
+Pricing check: Render's paid web service (about US$7/month) plus a Neon database fit inside R999/month; the free plans
+sleep and are not suitable for a paying client.

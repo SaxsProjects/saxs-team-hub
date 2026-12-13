@@ -17,6 +17,7 @@ from .routers import (
     assistant,
     auth,
     avatars,
+    branding,
     certificates,
     company,
     devices,
@@ -101,6 +102,7 @@ def create_app() -> FastAPI:
     app.include_router(integrations.router)
     app.include_router(offers.public)
     app.include_router(pages.router)
+    app.include_router(branding.router)
 
     @app.get("/api/health", tags=["system"])
     def health(db: Session = Depends(get_db)):
