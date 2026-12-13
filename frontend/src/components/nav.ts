@@ -71,4 +71,9 @@ export function memberNav(me: Me | null | undefined): NavItem[] {
   return items;
 }
 
+/** The founder's menu, without the pages of features this Team Hub has switched off. */
+export function founderNav(features: { proposals: boolean }): NavItem[] {
+  return FOUNDER_NAV.filter((i) => i.to !== "/proposals" || features.proposals);
+}
+
 export const SETTINGS_ITEM: NavItem = { to: "/settings", label: "Settings", title: "Settings", icon: Settings2 };

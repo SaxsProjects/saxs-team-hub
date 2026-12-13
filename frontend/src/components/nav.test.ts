@@ -1,5 +1,5 @@
 import type { Me } from "../api/types";
-import { memberNav } from "./nav";
+import { founderNav, memberNav } from "./nav";
 
 const base = {
   id: 2, email: "a@example.com", role: "member", person_id: 1, totp_enabled: false, two_factor_required: false,
@@ -21,5 +21,12 @@ describe("member menu", () => {
     expect(label("business_development_finance")).toBe("Sales playbook");
     expect(label("content_communications")).toBe("Brand kit");
     expect(label(null)).toBeUndefined();
+  });
+});
+
+describe("founder menu", () => {
+  it("drops Proposals when the feature is off", () => {
+    expect(founderNav({ proposals: true }).some((i) => i.to === "/proposals")).toBe(true);
+    expect(founderNav({ proposals: false }).some((i) => i.to === "/proposals")).toBe(false);
   });
 });

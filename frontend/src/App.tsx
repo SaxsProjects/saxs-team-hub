@@ -15,6 +15,7 @@ import { ToolkitPage } from "./components/RoleToolkit";
 import { SignIn } from "./pages/SignIn";
 import { NotFound } from "./pages/NotFound";
 import { isOwnerRole } from "./lib/roles";
+import { useBranding } from "./lib/branding";
 
 // Founder-only screens load on demand, so team members never download them.
 const AuditHistory = lazy(() =>
@@ -60,6 +61,7 @@ const Reports = lazy(() => import("./pages/founder/Reports").then((m) => ({ defa
 
 export function App() {
   const { me, loading } = useAuth();
+  const { features } = useBranding();
   if (loading)
     return (
       <div
@@ -115,7 +117,7 @@ export function App() {
           <Route path="/audit" element={<AuditHistory />} />
           <Route path="/templates" element={<Templates />} />
           <Route path="/enquiries" element={<Enquiries />} />
-          <Route path="/proposals" element={<Proposals />} />
+          {features.proposals && <Route path="/proposals" element={<Proposals />} />}
           <Route path="/certificates" element={<Certificates />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/settings" element={<FounderSettings />} />

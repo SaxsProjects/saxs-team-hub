@@ -15,6 +15,8 @@ export interface Branding {
   /** data: URIs of the business's own logos, or null to use the logos built into the app. */
   logo_full: string | null;
   logo_mark: string | null;
+  /** Features this Team Hub has switched on (the server's FEATURE_* settings). */
+  features: { proposals: boolean; integrations: boolean; volunteer_tasks: boolean };
 }
 
 export const DEFAULT_BRANDING: Branding = {
@@ -25,6 +27,7 @@ export const DEFAULT_BRANDING: Branding = {
   colors: { primary: "#0066FF", primary_hover: "#0052CC", navy: "#101E35" },
   logo_full: null,
   logo_mark: null,
+  features: { proposals: true, integrations: true, volunteer_tasks: true },
 };
 
 const CACHE_KEY = "teamhub.branding";
@@ -33,7 +36,8 @@ const DATA_IMAGE = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/;
 
 /** Accept only well-formed values, so a bad answer can never inject CSS or a script URL. */
 export function sanitize(raw: unknown): Branding {
-  const b = (raw ?? {}) as Partial<Branding> & { colors?: Partial<Branding["colors"]> };
+  const b = (raw ?? {}) as Partial<Branding> & { colors?: Partial<Branding["colors"]>; features?: Partial<Branding["features"]> };
+  const flag = (v: unknown) => (typeof v === "boolean" ? v : true);
   const text = (v: unknown, fallback: string) => (typeof v === "string" && v.trim() && v.length <= 200 ? v.trim() : fallback);
   const colour = (v: unknown, fallback: string) => (typeof v === "string" && HEX.test(v) ? v : fallback);
   const image = (v: unknown) => (typeof v === "string" && DATA_IMAGE.test(v) ? v : null);
@@ -50,6 +54,11 @@ export function sanitize(raw: unknown): Branding {
     },
     logo_full: image(b.logo_full),
     logo_mark: image(b.logo_mark),
+    features: {
+      proposals: flag(b.features?.proposals),
+      integrations: flag(b.features?.integrations),
+      volunteer_tasks: flag(b.features?.volunteer_tasks),
+    },
   };
 }
 

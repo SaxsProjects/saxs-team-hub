@@ -7,6 +7,9 @@ Each release is tagged `vX.Y.Z` and published on GitHub Releases with its packag
 ## [Unreleased]
 
 ### Added
+- Feature switches for other businesses (white-label step 3): `FEATURE_PROPOSALS`, `FEATURE_INTEGRATIONS` and
+  `FEATURE_VOLUNTEER_TASKS`. Switched off, the feature's pages leave the menu (Proposals, the API keys card, the
+  Volunteer task tick-box) and its API answers 404 (or refuses no-fee Task Orders). All stay on by default.
 - General team roles for other businesses (white-label step 2). `ROLE_SET=general` gives a Team Hub the roles Owner,
   Manager and Staff instead of SaxsProjects' own, with their own onboarding checklists (no SaxsProjects mailbox step);
   managers also see the team's onboarding. `OWNER_NAME` sets the name shown for the owner's account. SaxsProjects
