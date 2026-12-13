@@ -9,7 +9,7 @@ import { clock, firstName, shortDate } from "../lib/format";
 import { Avatar } from "./Avatar";
 import { GlobalSearch } from "./GlobalSearch";
 import { PasskeyOffer } from "./TrustedDevices";
-import { FOUNDER_NAV, SETTINGS_ITEM, memberNav, type NavItem } from "./nav";
+import { SETTINGS_ITEM, founderNav, memberNav, type NavItem } from "./nav";
 import { displayName, roleInfo } from "../lib/roles";
 import markLight from "../assets/logo-mark-light.png";
 import wordLight from "../assets/logo-wordmark-light.png";
@@ -21,7 +21,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { me } = useAuth();
   const brand = useBranding();
   const isAdmin = me?.role === "admin";
-  const nav = isAdmin ? FOUNDER_NAV : memberNav(me);
+  const nav = isAdmin ? founderNav(brand.features) : memberNav(me);
   const roleTitle = roleInfo(me?.role_key)?.title ?? (isAdmin ? "Founder" : "Team member");
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);

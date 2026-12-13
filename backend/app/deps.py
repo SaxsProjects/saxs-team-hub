@@ -64,6 +64,16 @@ def require_member(user: User = Depends(current_user)) -> User:
     return user
 
 
+def require_feature(name: str):
+    """404 when a feature is switched off in this Team Hub's settings (see FEATURE_* in app/config.py)."""
+
+    def check() -> None:
+        if not getattr(get_settings(), f"feature_{name}"):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Not available in this Team Hub")
+
+    return check
+
+
 def require_role(*role_keys: str):
     """The founder, or a team member whose role is one of `role_keys` (for the role's shared team views)."""
 

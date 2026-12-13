@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..db import get_db
 from ..deps import require_admin, require_member
 from ..models import Payout, TaskOrder, User
@@ -72,8 +73,15 @@ def require_status(order: TaskOrder, *allowed: str) -> None:
 # ---- Founder -------------------------------------------------------------------------------------
 
 
+def _check_fee(fee_cents: int | None) -> None:
+    """A Task Order with no fee is a volunteer task, which a Team Hub can switch off (FEATURE_VOLUNTEER_TASKS)."""
+    if fee_cents is not None and fee_cents == 0 and not get_settings().feature_volunteer_tasks:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enter a fee: volunteer tasks are switched off in this Team Hub")
+
+
 @router.post("/task-orders", response_model=TaskOrderOut, status_code=201)
 def create_task_order(body: TaskOrderIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    _check_fee(body.fee_cents)
     person = get_person(db, body.person_id)
     if person.status not in ELIGIBLE_STAGES:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Task Orders can only be issued to people who accepted an offer")
@@ -141,6 +149,8 @@ def update_task_order(order_id: int, body: TaskOrderUpdate, db: Session = Depend
     order = get_order(db, order_id)
     require_status(order, "proposed")
     changes = body.model_dump(exclude_unset=True)
+    if "fee_cents" in changes:
+        _check_fee(changes["fee_cents"])
     if changes.get("due_on") and changes["due_on"] < today_local():
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The due date cannot be in the past")
     before = {k: getattr(order, k) for k in changes}

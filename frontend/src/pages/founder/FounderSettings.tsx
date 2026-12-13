@@ -14,6 +14,7 @@ import { ApiKeysCard } from "./ApiKeys";
 import "../overview.css";
 import "../pages.css";
 import { PasswordInput } from "../../components/PasswordInput";
+import { useBranding } from "../../lib/branding";
 
 /** Emails the backend sends to the founder (jobs.py, me.py, offers.py); each can be switched off. */
 const NOTIFICATIONS: { key: keyof NotificationPrefs; title: string; sub: string }[] = [
@@ -70,6 +71,7 @@ const BANK_FIELDS: CompanyField[] = [
 ];
 
 export function FounderSettings() {
+  const brand = useBranding();
   const { me, signOut } = useAuth();
   const readiness = useQuery({ queryKey: ["finance", "readiness"], queryFn: () => api<FinanceReadiness>("/api/finance/readiness") });
   const company = useQuery({ queryKey: ["company"], queryFn: () => api<CompanyDetails>("/api/company") });
@@ -211,7 +213,7 @@ export function FounderSettings() {
         </section>
 
         <NotificationsCard />
-        <ApiKeysCard />
+        {brand.features.integrations && <ApiKeysCard />}
       </div>
 
       {dialog === "password" && <PasswordDialog onClose={() => setDialog(null)} onDone={() => (setDialog(null), setDone("Password changed."))} />}

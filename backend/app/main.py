@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import get_db
+from .deps import require_feature
 from .jobs import run_daily
 from .pdf import load_signature
 from .routers import (
@@ -92,14 +93,14 @@ def create_app() -> FastAPI:
         templates,
         notifications,
         reports,
-        proposals,
         certificates,
         assistant,
         enquiries,
     ):
         app.include_router(module.router)
-    app.include_router(integrations.admin_router)
-    app.include_router(integrations.router)
+    app.include_router(proposals.router, dependencies=[Depends(require_feature("proposals"))])
+    app.include_router(integrations.admin_router, dependencies=[Depends(require_feature("integrations"))])
+    app.include_router(integrations.router, dependencies=[Depends(require_feature("integrations"))])
     app.include_router(offers.public)
     app.include_router(pages.router)
     app.include_router(branding.router)

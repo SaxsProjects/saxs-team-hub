@@ -6,6 +6,7 @@ import type { FounderTaskOrder, TaskOrderStatus } from "../../api/types";
 import { Dialog, Done, EmptyRow, ErrorNote, Field, FormError, LoadingRow, PageHead, Pager, RowButton, StatCard, Tabs, paginate, useSelectedFromUrl } from "../../components/ui";
 import { feeLabel, fullDay, parseRands, plural, shortDay, todaySA } from "../../lib/format";
 import { WORKING_STAGES, usePeople } from "../../lib/people";
+import { useBranding } from "../../lib/branding";
 import "../overview.css";
 import "../pages.css";
 
@@ -286,6 +287,7 @@ function ReviewPanel({ order: t, person, onDone }: { order: FounderTaskOrder; pe
 function NewTaskOrder({ people, onClose, onCreated }: { people: { id: number; full_name: string }[]; onClose: () => void; onCreated: (t: FounderTaskOrder) => void }) {
   const [f, setF] = useState({ person_id: "", title: "", deliverable: "", fee: "", due_on: "" });
   const [volunteer, setVolunteer] = useState(false);
+  const volunteerAllowed = useBranding().features.volunteer_tasks;
   const [error, setError] = useState<unknown>(null);
   const create = useMutation({
     mutationFn: (body: object) => post<FounderTaskOrder>("/api/task-orders", body),
@@ -299,7 +301,7 @@ function NewTaskOrder({ people, onClose, onCreated }: { people: { id: number; fu
     const fee = volunteer ? 0 : parseRands(f.fee);
     if (!f.person_id) return setError("Choose who the Task Order is for.");
     if (f.title.trim().length < 3 || f.deliverable.trim().length < 3) return setError("Add a title and describe the deliverable.");
-    if (!volunteer && !fee) return setError("Enter the fee in rand, for example 450, or tick Volunteer task.");
+    if (!volunteer && !fee) return setError(volunteerAllowed ? "Enter the fee in rand, for example 450, or tick Volunteer task." : "Enter the fee in rand, for example 450.");
     if (!f.due_on || f.due_on < todaySA()) return setError("Choose a due date from today onwards.");
     setError(null);
     create.mutate({ person_id: Number(f.person_id), title: f.title.trim(), deliverable: f.deliverable.trim(), fee_cents: fee, due_on: f.due_on });
@@ -332,10 +334,12 @@ function NewTaskOrder({ people, onClose, onCreated }: { people: { id: number; fu
             <input id="to-due" className="input" type="date" min={todaySA()} value={f.due_on} onChange={set("due_on")} />
           </Field>
         </div>
-        <label className="check" htmlFor="to-volunteer" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <input id="to-volunteer" name="volunteer" type="checkbox" checked={volunteer} onChange={(e) => setVolunteer(e.target.checked)} />
-          Volunteer task (no fee, no payout)
-        </label>
+        {volunteerAllowed && (
+          <label className="check" htmlFor="to-volunteer" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <input id="to-volunteer" name="volunteer" type="checkbox" checked={volunteer} onChange={(e) => setVolunteer(e.target.checked)} />
+            Volunteer task (no fee, no payout)
+          </label>
+        )}
         <FormError error={error} />
         <div className="form-actions">
           <button type="button" className="btn btn-secondary" onClick={onClose}>

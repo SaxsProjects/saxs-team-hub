@@ -72,3 +72,14 @@ describe("branding", () => {
     expect(await screen.findByText("SaxsProjects|#0066FF|built-in")).toBeInTheDocument();
   });
 });
+
+describe("feature switches", () => {
+  it("keeps every feature on unless the server switches it off", () => {
+    expect(sanitize({}).features).toEqual({ proposals: true, integrations: true, volunteer_tasks: true });
+    expect(sanitize({ features: { proposals: false, integrations: "no" } }).features).toEqual({
+      proposals: false,
+      integrations: true,
+      volunteer_tasks: true,
+    });
+  });
+});

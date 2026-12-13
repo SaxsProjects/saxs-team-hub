@@ -103,6 +103,10 @@ class Settings(BaseSettings):
     # Developer, ...); "general" = Owner, Manager and Staff, for any other business.
     role_set: Literal["saxsprojects", "general"] = "saxsprojects"
     owner_name: str = ""  # the owner's name shown in the app (general role set; their account has no person record)
+    # Features another business may not need: switched off, their pages leave the menu and their API answers 404.
+    feature_proposals: bool = True  # proposals that become quotations
+    feature_integrations: bool = True  # the integration API and its API keys (SAXI-OS)
+    feature_volunteer_tasks: bool = True  # Task Orders with no fee
     # Banking details printed on invoices. Environment variables only: never commit them.
     company_bank_name: str = ""
     company_bank_account_name: str = ""
