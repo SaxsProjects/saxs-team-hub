@@ -53,8 +53,8 @@ The web app's `vercel.json` content-security policy names `https://api.saxsproje
    and the API answers 404. The Discord webhook is off while `DISCORD_WEBHOOK_URL` is empty, and the Role toolkit's
    SaxsProjects downloads and GitHub links only appear with SaxsProjects' roles (step 2). Task Orders and payouts stay:
    they are how work is assigned and paid in every Team Hub.
-4. **Setup script and runbook**: a checklist (or script) that creates the database, Render service and Vercel
-   project, sets the variables above and creates the owner's account; plus a short owner guide.
+4. **Setup runbook and owner guide (done).** `white-label-setup.md` is the checklist for a new client (about 2 hours);
+   `python -m scripts.client_env` writes and checks the client's settings; `owner-guide.md` is for the owner.
 
 Pricing check: Render's paid web service (about US$7/month) plus a Neon database fit inside R999/month; the free plans
 sleep and are not suitable for a paying client.

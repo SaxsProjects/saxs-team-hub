@@ -7,6 +7,8 @@ Each release is tagged `vX.Y.Z` and published on GitHub Releases with its packag
 ## [Unreleased]
 
 ### Added
+- Client setup runbook (white-label step 4): `docs/white-label-setup.md`, an owner guide (`docs/owner-guide.md`) and
+  `python -m scripts.client_env`, which writes and checks a new client's settings (no secrets).
 - Feature switches for other businesses (white-label step 3): `FEATURE_PROPOSALS`, `FEATURE_INTEGRATIONS` and
   `FEATURE_VOLUNTEER_TASKS`. Switched off, the feature's pages leave the menu (Proposals, the API keys card, the
   Volunteer task tick-box) and its API answers 404 (or refuses no-fee Task Orders). All stay on by default.
