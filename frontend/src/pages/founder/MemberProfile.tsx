@@ -4,10 +4,11 @@ import { Check, FileText, Lock } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError, api, post } from "../../api/client";
-import type { DocumentInfo, MaskedBanking, OnboardingItem, Payout, Person, PersonStage, Pipeline, RatePeriod, RoleKey } from "../../api/types";
+import type { DocumentInfo, MaskedBanking, OnboardingItem, Payout, Person, PersonStage, Pipeline, RatePeriod } from "../../api/types";
 import { Dialog, Done, ErrorNote, Field, FormError, Skeleton } from "../../components/ui";
 import { fullDay, percent, rands, shortDay, todaySA } from "../../lib/format";
-import { ROLES } from "../../lib/roles";
+import { ROLES, memberRoleKeys } from "../../lib/roles";
+import { useAuth } from "../../auth/AuthContext";
 import { STAGE } from "./TeamOffers";
 import "../overview.css";
 import "../pages.css";
@@ -21,7 +22,6 @@ const DOC_TITLE: Record<string, string> = {
 
 /** Which manual stage move the founder can make next (backend MANUAL_STAGE_MOVES). */
 /** Roles a team member can hold (the founder's own role is not offered). */
-const MEMBER_ROLE_KEYS = (Object.keys(ROLES) as RoleKey[]).filter((k) => k !== "founder_lead_developer");
 
 const WHO_LABEL: Record<OnboardingItem["who"], string> = { member: "Member", auto: "Member (in the hub)", founder: "Founder" };
 /** The first Task Order ticks itself too, but it is the founder who sends it. */
@@ -355,6 +355,7 @@ function RateReview({ person, rates, onSaved }: { person: Person; rates: RatePer
 }
 
 function EditPerson({ person, onClose, onSaved }: { person: Person; onClose: () => void; onSaved: () => void }) {
+  const roleKeys = memberRoleKeys(useAuth().me?.role_key);
   const [f, setF] = useState({
     full_name: person.full_name,
     email: person.email,
@@ -391,7 +392,7 @@ function EditPerson({ person, onClose, onSaved }: { person: Person; onClose: () 
         <Field id="pe-role" label="Role" hint="Sets their dashboard, toolkit and onboarding checklist. Steps already done stay done.">
           <select id="pe-role" className="input" value={f.role_key} onChange={(e) => setF({ ...f, role_key: e.target.value })}>
             {!person.role_key && <option value="">Not set</option>}
-            {MEMBER_ROLE_KEYS.map((k) => (
+            {roleKeys.map((k) => (
               <option key={k} value={k}>
                 {ROLES[k].title}
               </option>

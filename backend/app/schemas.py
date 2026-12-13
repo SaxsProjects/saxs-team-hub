@@ -6,7 +6,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from .models import ALLOWED_RATES_BP, FEE_TERMS
-from .roles import MEMBER_ROLES
+from .roles import member_roles
 
 
 class ORM(BaseModel):
@@ -124,13 +124,13 @@ class PersonUpdate(BaseModel):
         default=None, description="Date of the written review the new rate applies from (default: today)"
     )
     fee_terms: str | None = Field(default=None, description="Task-fee terms: standard or deferred")
-    role_key: str | None = Field(default=None, description=f"Team role: one of {', '.join(MEMBER_ROLES)}")
+    role_key: str | None = Field(default=None, description="Team role: one of the Team Hub's member roles (app/roles.py)")
 
     @field_validator("role_key")
     @classmethod
     def _role(cls, v):
-        if v is not None and v not in MEMBER_ROLES:
-            raise ValueError(f"role_key must be one of {MEMBER_ROLES}")
+        if v is not None and v not in member_roles():
+            raise ValueError(f"role_key must be one of {member_roles()}")
         return v
 
     @field_validator("fee_terms")

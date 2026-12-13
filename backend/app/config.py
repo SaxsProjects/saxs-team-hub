@@ -3,6 +3,7 @@
 import re
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -98,6 +99,10 @@ class Settings(BaseSettings):
     brand_logo_full_path: str = ""
     brand_logo_mark_path: str = ""  # the square symbol on its own
     support_email: str = "admin@saxsprojects.co.za"  # the "Help" link in the app
+    # Team roles (see app/roles.py): "saxsprojects" = SaxsProjects' own roles (Founder & Lead Developer, Junior
+    # Developer, ...); "general" = Owner, Manager and Staff, for any other business.
+    role_set: Literal["saxsprojects", "general"] = "saxsprojects"
+    owner_name: str = ""  # the owner's name shown in the app (general role set; their account has no person record)
     # Banking details printed on invoices. Environment variables only: never commit them.
     company_bank_name: str = ""
     company_bank_account_name: str = ""

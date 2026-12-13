@@ -14,6 +14,7 @@ import { Onboarding } from "./pages/member/Onboarding";
 import { ToolkitPage } from "./components/RoleToolkit";
 import { SignIn } from "./pages/SignIn";
 import { NotFound } from "./pages/NotFound";
+import { isOwnerRole } from "./lib/roles";
 
 // Founder-only screens load on demand, so team members never download them.
 const AuditHistory = lazy(() =>
@@ -88,7 +89,7 @@ export function App() {
           <Route path="/my/documents" element={<MyDocuments />} />
           {/* Stays routed so the "fully set up" moment can show; it sends finished members to their overview. */}
           <Route path="/my/onboarding" element={<Onboarding />} />
-          {me.role_key && me.role_key !== "founder_lead_developer" && <Route path="/my/toolkit" element={<ToolkitPage />} />}
+          {me.role_key && !isOwnerRole(me.role_key) && <Route path="/my/toolkit" element={<ToolkitPage />} />}
           <Route path="/settings" element={<MemberSettings />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

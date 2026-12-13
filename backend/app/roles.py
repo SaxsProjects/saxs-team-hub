@@ -2,10 +2,15 @@
 
 A team member's role comes from the offer they accepted (offer.role is free text, matched here to a role key);
 the founder can change it on their profile. The founder's own account is the "Founder & Lead Developer".
+
+Two role sets (the ROLE_SET setting): SaxsProjects' own roles (the default), and general roles (Owner, Manager,
+Staff) for any other business that runs its own Team Hub.
 """
 
 import re
 from dataclasses import dataclass
+
+from .config import get_settings
 
 FOUNDER = "founder_lead_developer"
 JUNIOR_DEVELOPER = "junior_developer"
@@ -13,8 +18,15 @@ OPERATIONS_HR = "operations_hr"
 BUSINESS_DEVELOPMENT_FINANCE = "business_development_finance"
 CONTENT_COMMUNICATIONS = "content_communications"
 
-# Roles a team member (not the founder) can hold.
-MEMBER_ROLES = (JUNIOR_DEVELOPER, OPERATIONS_HR, BUSINESS_DEVELOPMENT_FINANCE, CONTENT_COMMUNICATIONS)
+# General roles, for any other business.
+OWNER = "owner"
+MANAGER = "manager"
+STAFF = "staff"
+
+# Roles a team member (not the founder) can hold, per role set.
+SAXSPROJECTS_MEMBER_ROLES = (JUNIOR_DEVELOPER, OPERATIONS_HR, BUSINESS_DEVELOPMENT_FINANCE, CONTENT_COMMUNICATIONS)
+GENERAL_MEMBER_ROLES = (MANAGER, STAFF)
+ALL_MEMBER_ROLES = SAXSPROJECTS_MEMBER_ROLES + GENERAL_MEMBER_ROLES
 
 TITLES = {
     FOUNDER: "Founder & Lead Developer",
@@ -22,7 +34,32 @@ TITLES = {
     OPERATIONS_HR: "Operations & HR Administrator",
     BUSINESS_DEVELOPMENT_FINANCE: "Business Development & Finance Analysis",
     CONTENT_COMMUNICATIONS: "Content & Communications",
+    OWNER: "Owner",
+    MANAGER: "Manager",
+    STAFF: "Staff",
 }
+
+
+def general_roles() -> bool:
+    return get_settings().role_set == "general"
+
+
+def founder_key() -> str:
+    """The role of the business owner's own account."""
+    return OWNER if general_roles() else FOUNDER
+
+
+def member_roles() -> tuple[str, ...]:
+    """The roles a team member can hold in this Team Hub."""
+    return GENERAL_MEMBER_ROLES if general_roles() else SAXSPROJECTS_MEMBER_ROLES
+
+
+def owner_name() -> str | None:
+    """The name shown for the owner's account, which has no person record (the OWNER_NAME setting)."""
+    name = get_settings().owner_name.strip()
+    if name:
+        return name
+    return None if general_roles() else "Phathutshedzo Mamagau"
 
 
 def role_title(key: str | None) -> str | None:
@@ -38,10 +75,14 @@ def role_key_for_title(title: str | None) -> str | None:
     if not title:
         return None
     words = _words(title)
-    for key, name in TITLES.items():
-        if key != FOUNDER and words == _words(name):
+    for key in member_roles():
+        if words == _words(TITLES[key]):
             return key
     padded = f" {words} "
+    if general_roles():
+        if any(f" {w} " in padded for w in ("manager", "supervisor", "head", "lead", "team leader")):
+            return MANAGER
+        return STAFF
     if "developer" in padded or " engineer " in padded:
         return JUNIOR_DEVELOPER
     if " operations " in padded or " hr " in padded or " human resources " in padded:
@@ -97,6 +138,11 @@ ROLE_STEPS: dict[str, tuple[Step, ...]] = {
         Step("brand_kit_read", "Get to know the brand kit (logo, colours, fonts)", "member", "brand_kit"),
     ),
 }
+ROLE_STEPS[MANAGER] = (
+    Step("standards_read", "Read the team standards", "member", "read"),
+    Step("records_read", "Learn how team records are kept (onboarding and documents)", "member", "read"),
+)
+ROLE_STEPS[STAFF] = (Step("standards_read", "Read the team standards", "member", "read"),)
 # Before a role is known: the general steps every team member does.
 GENERAL_STEPS = (Step("standards_read", "Read the team standards", "member", "read"),)
 
@@ -104,9 +150,9 @@ COMPANY_MAIL_DOMAIN = "@saxsprojects.co.za"
 
 
 def checklist_for(role_key: str | None, sign_in_email: str | None = None) -> list[Step]:
-    """The ordered onboarding checklist for a role. The mailbox step only applies to company mailboxes."""
+    """The ordered onboarding checklist for a role. The mailbox step only applies to SaxsProjects mailboxes."""
     steps = [AGREEMENT, PHOTO, TWO_FACTOR, BANKING]
-    if (sign_in_email or "").lower().endswith(COMPANY_MAIL_DOMAIN):
+    if not general_roles() and (sign_in_email or "").lower().endswith(COMPANY_MAIL_DOMAIN):
         steps.append(MAILBOX)
     steps.append(CHANNEL)
     steps.extend(ROLE_STEPS.get(role_key or "", GENERAL_STEPS))
