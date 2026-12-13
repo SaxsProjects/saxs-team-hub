@@ -23,7 +23,10 @@ export type RoleKey =
   | "junior_developer"
   | "operations_hr"
   | "business_development_finance"
-  | "content_communications";
+  | "content_communications"
+  | "owner"
+  | "manager"
+  | "staff";
 
 export interface TokenOut {
   access_token: string;

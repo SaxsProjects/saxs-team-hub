@@ -9,6 +9,7 @@ import { RoleCard, RoleChip, ToolkitPanel } from "../components/RoleToolkit";
 import { BusinessNumbersPanel, TeamOnboardingPanel } from "../components/TeamViews";
 import { ErrorNote, Skeleton, StatCard } from "../components/ui";
 import { feeLabel, firstName, greeting, longDate, percent, rands, shortDate } from "../lib/format";
+import { isOwnerRole } from "../lib/roles";
 import "./overview.css";
 
 const TASK_CHIP: Partial<Record<TaskOrder["status"], { label: string; cls: string }>> = {
@@ -144,7 +145,7 @@ export function MyWorkspace() {
       </div>
 
       {/* Shared views that come with the role (the rest of the page is the member's own data). */}
-      {me?.role_key === "operations_hr" && (
+      {(me?.role_key === "operations_hr" || me?.role_key === "manager") && (
         <div className="stack">
           <TeamOnboardingPanel />
           <p className="field-hint">
@@ -204,7 +205,7 @@ export function MyWorkspace() {
           </ul>
         </section>
 
-        {me?.role_key && me.role_key !== "founder_lead_developer" ? (
+        {me?.role_key && !isOwnerRole(me.role_key) ? (
           <ToolkitPanel roleKey={me.role_key} />
         ) : (
           <section className="card">

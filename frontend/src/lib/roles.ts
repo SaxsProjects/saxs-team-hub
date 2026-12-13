@@ -1,8 +1,8 @@
 import type { Me, RoleKey } from "../api/types";
 
-/** The name shown next to someone's photo (the founder's account has no person record). */
+/** The name shown next to someone's photo (the server sends the owner's name from its OWNER_NAME setting). */
 export function displayName(me: Pick<Me, "full_name" | "email" | "role"> | null | undefined): string | undefined {
-  return me?.full_name ?? (me?.role === "admin" ? "Phathutshedzo Mamagau" : me?.email);
+  return me?.full_name ?? me?.email;
 }
 
 /** What each role looks after, and the team tool in their menu. Keys match backend/app/roles.py. */
@@ -44,7 +44,36 @@ export const ROLES: Record<RoleKey, RoleInfo> = {
     focus: ["Plan and create posts and videos", "Keep every post on brand", "Founder approves before anything goes live"],
     tool: { label: "Brand kit", title: "Brand kit" },
   },
+  // General roles, for any other business (the server's ROLE_SET=general).
+  owner: {
+    title: "Owner",
+    summary: "Runs the business and approves work, money and anything published.",
+    focus: ["The team and their onboarding", "Projects and Task Orders", "Company records"],
+  },
+  manager: {
+    title: "Manager",
+    summary: "Leads the team day to day and keeps onboarding and records in order.",
+    focus: ["Support the team and check work is done", "Onboarding new team members", "Personal information kept safe"],
+  },
+  staff: {
+    title: "Staff",
+    summary: "Does the work in their Task Orders and keeps the team informed.",
+    focus: ["Deliver your Task Orders on time", "Ask early when something is unclear", "Keep company and customer information confidential"],
+  },
 };
+
+const SAXSPROJECTS_MEMBER_ROLES: RoleKey[] = ["junior_developer", "operations_hr", "business_development_finance", "content_communications"];
+const GENERAL_MEMBER_ROLES: RoleKey[] = ["manager", "staff"];
+
+/** The business owner's own role (Founder & Lead Developer, or Owner): the full business menu, no toolkit. */
+export function isOwnerRole(key: RoleKey | null | undefined): boolean {
+  return key === "founder_lead_developer" || key === "owner";
+}
+
+/** The roles a team member can hold: the owner's own role says which role set this Team Hub uses. */
+export function memberRoleKeys(ownerRole: RoleKey | null | undefined): RoleKey[] {
+  return ownerRole === "owner" ? GENERAL_MEMBER_ROLES : SAXSPROJECTS_MEMBER_ROLES;
+}
 
 export function roleInfo(key: RoleKey | null | undefined): RoleInfo | null {
   return key ? ROLES[key] : null;
@@ -138,7 +167,7 @@ const CONTENT_RULES: Reading = {
 
 const GENERAL: Reading = {
   title: "Team standards",
-  intro: "How we work together at SaxsProjects.",
+  intro: "How we work together.",
   points: [
     "Confirm a Task Order before you start the work, and deliver by its due date.",
     "Keep company, client and team information confidential.",
@@ -177,6 +206,8 @@ export function toolkitReadings(role: RoleKey | null | undefined): Reading[] {
       return [SALES_RULES, OUTREACH];
     case "content_communications":
       return [CONTENT_RULES];
+    case "manager":
+      return [GENERAL, OPS_RECORDS];
     default:
       return [GENERAL];
   }

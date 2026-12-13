@@ -7,6 +7,10 @@ Each release is tagged `vX.Y.Z` and published on GitHub Releases with its packag
 ## [Unreleased]
 
 ### Added
+- General team roles for other businesses (white-label step 2). `ROLE_SET=general` gives a Team Hub the roles Owner,
+  Manager and Staff instead of SaxsProjects' own, with their own onboarding checklists (no SaxsProjects mailbox step);
+  managers also see the team's onboarding. `OWNER_NAME` sets the name shown for the owner's account. SaxsProjects
+  keeps its roles by default, so nothing changes on the live hub.
 - White-label branding (first step towards selling Team Hub to other businesses). Each business runs its own Team Hub;
   new server settings set its product name, brand colours, logos and help email (`PRODUCT_NAME`, `BRAND_PRIMARY`,
   `BRAND_PRIMARY_HOVER`, `BRAND_NAVY`, `BRAND_LOGO_FULL_PATH`, `BRAND_LOGO_MARK_PATH`, `SUPPORT_EMAIL`). The web app reads them

@@ -30,7 +30,7 @@ from ..models import (
     TaskOrder,
     User,
 )
-from ..roles import BUSINESS_DEVELOPMENT_FINANCE, OPERATIONS_HR
+from ..roles import BUSINESS_DEVELOPMENT_FINANCE, MANAGER, OPERATIONS_HR
 from ..services import TEAM_STAGES, audit, local_tz, onboarding_progress, today_local
 from ..vat import vat_position
 from .me import REQUEST_AGAIN_AFTER
@@ -205,7 +205,7 @@ def _invoice_summary(db: Session, today: date) -> InvoiceSummary:
 
 
 @router.get("/team/onboarding", response_model=TeamOnboardingOut)
-def team_onboarding_view(db: Session = Depends(get_db), _: User = Depends(require_role(OPERATIONS_HR))):
+def team_onboarding_view(db: Session = Depends(get_db), _: User = Depends(require_role(OPERATIONS_HR, MANAGER))):
     """Operations & HR: everyone's checklist progress, the same numbers as the founder's overview."""
     return team_onboarding(db)
 

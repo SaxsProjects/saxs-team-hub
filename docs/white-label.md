@@ -30,6 +30,8 @@ the last answer, so it opens in the right colours. PDFs use the same logo.
 | `BRAND_LOGO_FULL_PATH` | `/etc/secrets/logo-full.png` | PNG or JPEG, max 300 KB (Render Secret File) |
 | `BRAND_LOGO_MARK_PATH` | `/etc/secrets/logo-mark.png` | Square symbol; shown on a white tile in the menu |
 | `SUPPORT_EMAIL` | `help@acme.co.za` | The Help link |
+| `ROLE_SET` | `general` | Owner, Manager and Staff instead of SaxsProjects' roles |
+| `OWNER_NAME` | `Naledi Khumalo` | The name shown for the owner's account |
 
 Leave them unset for SaxsProjects' own Team Hub. Logos are sent as `data:` images, so no change to the web app's
 content-security policy is needed for a new business. The web app also checks every value (hex colours, PNG/JPEG data only).
@@ -37,11 +39,12 @@ content-security policy is needed for a new business. The web app also checks ev
 The web app's `vercel.json` content-security policy names `https://api.saxsprojects.co.za` in `connect-src` and
 `form-action`: change it to the business's API address in their Vercel project.
 
-## Still to do before the first client (steps 2-4)
+## Before the first client (steps 2-4)
 
-2. **General roles.** `backend/app/roles.py` and `frontend/src/lib/roles.ts` describe SaxsProjects' own roles
-   (Founder & Lead Developer, Junior Developer, ...). A business needs its own: e.g. Owner, Manager, Staff, with
-   onboarding checklists they can edit. The founder's display name fallback in `roles.ts` is also SaxsProjects-specific.
+2. **General roles (done).** `ROLE_SET=general` switches to Owner, Manager and Staff (`backend/app/roles.py`,
+   `frontend/src/lib/roles.ts`); offer titles containing manager, supervisor, head or lead become Manager, anything
+   else Staff. `OWNER_NAME` sets the owner's display name. Still to come, if a client asks: onboarding checklists the
+   owner can edit in the app (today they are fixed per role).
 3. **Switch off SaxsProjects-only features** per business with settings: volunteer offers and proposals, payouts and
    Task Orders, the integration API (SAXI-OS), the Discord webhook, the Role toolkit's SaxsProjects logo downloads and GitHub links.
 4. **Setup script and runbook**: a checklist (or script) that creates the database, Render service and Vercel

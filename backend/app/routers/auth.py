@@ -24,7 +24,7 @@ from ..deps import (
 )
 from ..emailer import OutgoingEmail, send_email
 from ..models import ActionToken, User
-from ..roles import FOUNDER, role_title
+from ..roles import founder_key, owner_name, role_title
 from ..schemas import (
     ChangePasswordIn,
     ForgotPasswordIn,
@@ -293,7 +293,7 @@ def logout(request: Request, db: Session = Depends(get_db)):
 @router.get("/me", response_model=MeOut)
 def me(user: User = Depends(current_user)):
     person = user.person
-    role_key = FOUNDER if user.role == "admin" else (person.role_key if person else None)
+    role_key = founder_key() if user.role == "admin" else (person.role_key if person else None)
     done, total = onboarding_progress(person) if (person and user.role == "member") else (0, 0)
     return MeOut(
         id=user.id,
@@ -302,7 +302,7 @@ def me(user: User = Depends(current_user)):
         person_id=user.person_id,
         totp_enabled=user.totp_enabled,
         two_factor_required=user.role == "admin" and get_settings().admin_2fa_required,
-        full_name=person.full_name if person else None,
+        full_name=person.full_name if person else (owner_name() if user.role == "admin" else None),
         avatar_url=avatar_url(user),
         role_key=role_key,
         role_title=role_title(role_key),
