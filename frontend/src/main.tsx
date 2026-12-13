@@ -9,6 +9,7 @@ import { ApiError } from "./api/client";
 import { App } from "./App";
 import { AuthProvider } from "./auth/AuthContext";
 import { PreviewProvider } from "./components/DocumentPreview";
+import { BrandingProvider } from "./lib/branding";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -23,14 +24,16 @@ const queryClient = new QueryClient({
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AuthProvider>
-          <PreviewProvider>
-            <App />
-          </PreviewProvider>
-        </AuthProvider>
-      </BrowserRouter>
-    </QueryClientProvider>
+    <BrandingProvider>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <AuthProvider>
+            <PreviewProvider>
+              <App />
+            </PreviewProvider>
+          </AuthProvider>
+        </BrowserRouter>
+      </QueryClientProvider>
+    </BrandingProvider>
   </StrictMode>,
 );

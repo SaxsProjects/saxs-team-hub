@@ -1,9 +1,13 @@
 """Application settings, read from environment variables (see .env.example)."""
 
+import re
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ASSETS = Path(__file__).parent / "assets"
 
 
 class Settings(BaseSettings):
@@ -82,6 +86,18 @@ class Settings(BaseSettings):
     # Printed under the company name on documents, and the slogan in the footer.
     company_tagline: str = "Software Development Studio, South Africa"
     company_slogan: str = "We build digital solutions"
+
+    # White-label branding: every business gets its own Team Hub (own database and web address), and
+    # these settings make it look like theirs. The defaults are SaxsProjects' own.
+    product_name: str = "Team Hub"
+    brand_primary: str = "#0066FF"  # buttons, links, highlights
+    brand_primary_hover: str = "#0052CC"
+    brand_navy: str = "#101E35"  # the menu background and headings
+    # Logo files (PNG or JPEG, at most 300 KB each). Empty means the SaxsProjects logos in app/assets.
+    # On Render use Secret Files, e.g. /etc/secrets/logo-full.png.
+    brand_logo_full_path: str = ""
+    brand_logo_mark_path: str = ""  # the square symbol on its own
+    support_email: str = "admin@saxsprojects.co.za"  # the "Help" link in the app
     # Banking details printed on invoices. Environment variables only: never commit them.
     company_bank_name: str = ""
     company_bank_account_name: str = ""
@@ -130,6 +146,13 @@ class Settings(BaseSettings):
     totp_failures_per_account: int = 10
     reset_emails_per_account_per_hour: int = 3
 
+    @field_validator("brand_primary", "brand_primary_hover", "brand_navy")
+    @classmethod
+    def _hex_colour(cls, value: str) -> str:
+        if not re.fullmatch(r"#[0-9A-Fa-f]{6}", value.strip()):
+            raise ValueError("brand colours must look like #0066FF")
+        return value.strip().upper()
+
     @field_validator("database_url", "migration_database_url")
     @classmethod
     def _normalise_db_url(cls, value: str) -> str:
@@ -139,6 +162,18 @@ class Settings(BaseSettings):
         if value.startswith("postgresql://"):
             value = "postgresql+psycopg://" + value[len("postgresql://") :]
         return value
+
+    @property
+    def logo_full_file(self) -> Path:
+        return Path(self.brand_logo_full_path) if self.brand_logo_full_path else ASSETS / "logo-full.png"
+
+    @property
+    def logo_mark_file(self) -> Path:
+        return Path(self.brand_logo_mark_path) if self.brand_logo_mark_path else ASSETS / "logo-mark.png"
+
+    @property
+    def brand_custom_logos(self) -> bool:
+        return bool(self.brand_logo_full_path or self.brand_logo_mark_path)
 
     @property
     def is_production(self) -> bool:

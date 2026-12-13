@@ -9,6 +9,9 @@
 .sidebar-logo { display: flex; align-items: center; gap: 9px; height: 36px; }
 .sidebar-mark { height: 30px; width: auto; }
 .sidebar-word { height: 19px; width: auto; }
+.sidebar-mark-tile { display: inline-grid; place-items: center; height: 34px; width: 34px; border-radius: var(--radius-sm); background: #fff; }
+.sidebar-mark-tile .sidebar-mark { height: 26px; max-width: 30px; object-fit: contain; }
+.sidebar-name { color: #fff; font-weight: 700; font-size: 15px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-tag { font-size: 10px; font-weight: 600; line-height: 15px; color: var(--nav-icon); margin-top: 2px; }
 .sidebar-accent { width: 28px; height: 3px; border-radius: 2px; background: var(--accent-green); margin-top: 13px; }
 .sidebar-close { display: none; }

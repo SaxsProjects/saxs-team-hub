@@ -7,6 +7,11 @@ Each release is tagged `vX.Y.Z` and published on GitHub Releases with its packag
 ## [Unreleased]
 
 ### Added
+- White-label branding (first step towards selling Team Hub to other businesses). Each business runs its own Team Hub;
+  new server settings set its product name, brand colours, logos and help email (`PRODUCT_NAME`, `BRAND_PRIMARY`,
+  `BRAND_PRIMARY_HOVER`, `BRAND_NAVY`, `BRAND_LOGO_FULL_PATH`, `BRAND_LOGO_MARK_PATH`, `SUPPORT_EMAIL`). The web app reads them
+  from the new public `GET /api/public/branding`, and quotations, invoices and certificates print the configured logo.
+  Nothing changes for SaxsProjects: the defaults are its own branding. See docs/white-label.md.
 - Volunteer tasks. A Task Order can carry no fee (tick "Volunteer task"): it is confirmed, submitted and accepted
   like any task, shows as "Volunteer", and creates no payout or statement. Fees still can never be negative.
 

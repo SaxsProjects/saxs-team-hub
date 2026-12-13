@@ -17,7 +17,6 @@ from .config import Settings, get_settings
 from .pdf import _safe, load_signature
 
 ASSETS = Path(__file__).parent / "assets"
-LOGO_FULL = ASSETS / "logo-full.png"
 LOGO_MARK = ASSETS / "logo-mark.png"
 
 LINE = "______________________________"
@@ -100,13 +99,14 @@ def certificate_pdf(cert, *, verify_url: str | None, signed: bool, company: Sett
     pdf.set_draw_color(*GOLD)
     pdf.set_line_width(0.25)
     pdf.rect(17, 17, W - 34, H - 34)
-    if LOGO_MARK.exists():
+    logo_mark, logo_full = s.logo_mark_file, s.logo_full_file
+    if logo_mark.exists():
         with pdf.local_context(fill_opacity=0.05):
-            pdf.image(str(LOGO_MARK), x=CX - 45, y=74, w=90)
+            pdf.image(str(logo_mark), x=CX - 45, y=74, w=90)
 
     # Logo and company line
-    if LOGO_FULL.exists():
-        pdf.image(str(LOGO_FULL), x=CX - 16, y=21, h=18.5)
+    if logo_full.exists():
+        pdf.image(str(logo_full), x=CX - 16, y=21, h=18.5)
     centre(42, legal.upper(), "Helvetica", "B", 10.5, NAVY, spacing=0.6)
     if reg:
         centre(46.5, f"Registration Number {reg}", "Helvetica", "", 8, GREY)
@@ -137,7 +137,7 @@ def certificate_pdf(cert, *, verify_url: str | None, signed: bool, company: Sett
         pdf.set_xy(CX - 100, 113)
         pdf.multi_cell(200, 6.2, _safe(cert.body), align="C")
 
-    _seal(pdf, CX, 162, 17, legal, reg)
+    _seal(pdf, CX, 162, 17, legal, reg, logo_mark)
 
     sy = 165
     image = load_signature() if signed else None
@@ -161,7 +161,7 @@ def certificate_pdf(cert, *, verify_url: str | None, signed: bool, company: Sett
     return bytes(pdf.output())
 
 
-def _seal(pdf: FPDF, cx: float, cy: float, r: float, legal: str, reg: str) -> None:
+def _seal(pdf: FPDF, cx: float, cy: float, r: float, legal: str, reg: str, mark: Path = LOGO_MARK) -> None:
     teeth = 48
     pts = []
     for k in range(teeth * 2):
@@ -183,9 +183,9 @@ def _seal(pdf: FPDF, cx: float, cy: float, r: float, legal: str, reg: str) -> No
     pdf.circle(cx, cy, r * 0.53, style="D")
     pdf.set_fill_color(255, 255, 255)
     pdf.circle(cx, cy, r * 0.50, style="F")
-    if LOGO_MARK.exists():
+    if mark.exists():
         lw = r * 0.82
-        pdf.image(str(LOGO_MARK), x=cx - lw / 2, y=cy - lw * 297 / 599 / 2, w=lw)
+        pdf.image(str(mark), x=cx - lw / 2, y=cy - lw * 297 / 599 / 2, w=lw)
 
     def arc(text: str, mid_deg: float, radius: float, size: float, top: bool) -> None:
         pdf.set_font("Helvetica", "B", size)
