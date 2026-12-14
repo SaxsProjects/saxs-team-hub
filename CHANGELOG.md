@@ -6,6 +6,8 @@ Each release is tagged `vX.Y.Z` and published on GitHub Releases with its packag
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-14
+
 ### Added
 - Client setup runbook (white-label step 4): `docs/white-label-setup.md`, an owner guide (`docs/owner-guide.md`) and
   `python -m scripts.client_env`, which writes and checks a new client's settings (no secrets).
